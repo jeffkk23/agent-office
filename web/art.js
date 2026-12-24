@@ -136,7 +136,7 @@ function humanBody(oOrId,pose,away=false,compactSeat=false){
   if(pose==='waiting'){
     const flagTxt=window.currentLang==='zh'?'等你审批':'APPROVE'
     const fw=window.currentLang==='zh'?54:56
-    upper+=at(16,-66,g('',line('M0 14v-14','#b91c1c',2)+rect(-fw/2,-16,fw,18,'#dc2626',5)+textAt(0,-4,flagTxt,9.5,'#ffffff',800),'waitFlag'))
+    upper+=at(-2,-76,g('',line('M0 18v-14','#b91c1c',2)+rect(-fw/2,-15,fw,17,'#dc2626',5)+textAt(0,-3.5,flagTxt,9.5,'#ffffff',800),'waitFlag'))
   }
   if(loading){
     upper+=at(15,-62,circle(0,0,8,'#eff6ff',' stroke="#2563eb" stroke-width="1.6"')+g('',path('M-3.5 0a3.5 3.5 0 1 1 3.5 3.5','none','#2563eb',2),'spinner'))
