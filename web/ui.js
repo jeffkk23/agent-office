@@ -13,7 +13,7 @@ let demoMode=params.get('demo')==='1'||location.protocol==='file:'||location.hos
 let privacyMode=false
 let data=null,mode='room',filter='all',bad=false,prev='',inflight=false,manual=false,focusKey=null
 let advData=null,advTimer=null
-let history5=[],events=[],observed=new Map(),lastAt=0,previousGate=0
+let history5=[],dbHistory=null,events=[],observed=new Map(),lastAt=0,previousGate=0
 let officeConfig={
   ai_coo:{provider:'auto',base_url:'',api_key:'',model:'',preset:'coo',custom_prompt:'',auto_interval_min:0,has_api_key:false},
   prompt_presets:{},
@@ -221,7 +221,7 @@ function calcCapacity(d){
 
 function buildLocalAdvice(cap,presetKey){
   const m=data.machine||{}, s=data.staff||[], t=cap.tier
-  const busyN=s.filter(o=>o.state==='busy'||o.state==='loading').length
+  const busyN=s.filter(o=>o.state==='busy'||o.state==='loading'||o.state==='waiting').length
   const cpu=m.cpu??0, gpu=m.gpu
   const hog=cap.idleHogs[0]
   const unloadCmd=hog?(hog.engine==='ollama'?'ollama stop '+(hog.model_id||hog.id):'lms unload '+(hog.model_id||hog.id)):''
@@ -317,13 +317,19 @@ function logEvent(id,t,title,note,type){
 function activity(d){
   assignAnimals(d.staff)
   const continuity=lastAt&&d.received-lastAt<18
-  history5=history5.filter(h=>d.received-h.at<=300)
+  const curRamPct=calcCapacity(d).ramPct
+  if(demoMode&&history5.length===0&&window.AGENT_OFFICE_DEMO?.seedHistory){
+    const seeded=window.AGENT_OFFICE_DEMO.seedHistory(d._demoPreset)
+    history5=seeded.map(pt=>({at:pt.at,cpu:pt.cpu,ramPct:pt.ramPct,gpu:d.machine.gpu,top:[],busy:[],states:new Map()}))
+  }
+  history5=history5.filter(h=>d.received-h.at<=7200)
   history5.push({
-    at:d.received,cpu:d.machine.cpu,gpu:d.machine.gpu,
+    at:d.received,cpu:d.machine.cpu,gpu:d.machine.gpu,ramPct:curRamPct,
     top:(d.top||[]).slice(0,3),
-    busy:d.staff.filter(o=>o.state==='busy').map(o=>displayName(o)),
+    busy:d.staff.filter(o=>o.state==='busy'||o.state==='waiting'||o.state==='loading').map(o=>displayName(o)),
     states:new Map(d.staff.map(o=>[o.id,o.state])),
   })
+  if(history5.length>48)history5=history5.slice(-48)
   const next=new Map()
   for(const o of d.staff){
     const samples=history5.map(h=>h.states.get(o.id)).filter(x=>x==='busy'||x==='idle'||x==='loading')
@@ -380,9 +386,10 @@ function renderMemoryBanner(cap){
 function updateOverview(cap){
   const s=data.staff, m=data.machine, t=cap.tier
   const busy=s.filter(o=>o.state==='busy'||o.state==='waiting'), loading=s.filter(o=>o.state==='loading'), idle=s.filter(o=>o.state==='idle')
+  const working=s.filter(o=>o.state==='busy'||o.state==='waiting'||o.state==='loading')
   const waiting=s.filter(o=>o.state==='waiting')
   if(window.AGENT_OFFICE_SOUND){
-    window.AGENT_OFFICE_SOUND.setBusyCount(busy.length)
+    window.AGENT_OFFICE_SOUND.setBusyCount(working.length)
     if(waiting.length>prevWaitingCount)window.AGENT_OFFICE_SOUND.alert()
   }
   prevWaitingCount=waiting.length
@@ -391,9 +398,9 @@ function updateOverview(cap){
 
   const kBusy=$('#kpi-busy')
   kBusy.className='kpi kpi-status'+(busy.length?' is-busy':loading.length?' is-load':'')
-  $('#kpi-busy-pill').textContent=busy.length?(zh()?'作业中':'Working'):loading.length?(zh()?'加载中':'Loading'):(zh()?'全员待命':'All Idle')
-  $('#kpi-busy-val').textContent=busy.length?(zh()?busy.length+' 位正在忙':busy.length+' Active'):loading.length?(zh()?loading.length+' 位加载中':loading.length+' Loading'):(zh()?'0 人忙碌':'0 Active')
-  $('#kpi-busy-sub').textContent=busy.length?busy.map(displayName).join(zh()?'、':', '):(zh()?idle.length+' 位在休闲廊待命':idle.length+' workers relaxing in lounge')
+  $('#kpi-busy-pill').textContent=waiting.length?(zh()?'等你审批':'Needs You'):loading.length&&busy.length?(zh()?(busy.length+' 忙 · '+loading.length+' 排队'):(busy.length+' busy · '+loading.length+' queued')):busy.length?(zh()?'作业中':'Working'):loading.length?(zh()?'加载中':'Queued'):(zh()?'全员待命':'All Idle')
+  $('#kpi-busy-val').textContent=working.length?(zh()?working.length+' 位在工位':working.length+' at Desks'):(zh()?'0 人作业':'0 at Desks')
+  $('#kpi-busy-sub').textContent=working.length?working.map(displayName).join(zh()?'、':', '):(zh()?idle.length+' 位在休闲廊待命':idle.length+' workers relaxing in lounge')
 
   $('#kpi-models-val').innerHTML=models.length+(zh()?' 个在岗':' Loaded')+'<span class="'+(cap.smallCap>0?'accent-free':'accent-tight')+'">+'+cap.smallCap+(zh()?' 空位':' '+t.smallLabel)+'</span>'
   const mBadge=$('#kpi-models-free')
@@ -403,7 +410,7 @@ function updateOverview(cap){
     ?('可加 '+cap.smallCap+' 个 '+t.smallLabel+' 或 '+cap.largeCap+' 个 '+t.largeLabel+' · 并发余 '+cap.freeSlots+'/'+cap.totalSlots)
     :('Fits +'+cap.smallCap+'× '+t.smallLabel+' or +'+cap.largeCap+'× '+t.largeLabel+' · '+cap.freeSlots+'/'+cap.totalSlots+' slots free')
 
-  $('#kpi-agents-val').innerHTML=agents.length+(zh()?' 位在岗':' Active')+'<span class="accent-free">+'+cap.freeAgents+(zh()?' 空位':' Open')+'</span>'
+  $('#kpi-agents-val').innerHTML=agents.length+(zh()?' 位在岗':' Online')+'<span class="accent-free">+'+cap.freeAgents+(zh()?' 空位':' Open')+'</span>'
   const aBadge=$('#kpi-agents-free')
   aBadge.textContent=cap.presetLabel.split(' ')[0]
   aBadge.className='kpi-badge-ok'+(cap.freeAgents<2?' tight':'')
@@ -423,10 +430,10 @@ function updateOverview(cap){
 
 function updateSidebar(cap){
   const s=data.staff, m=data.machine, t=cap.tier
-  const b=s.filter(o=>o.state==='busy'), loading=s.filter(o=>o.state==='loading'), rest=s.filter(o=>o.state==='idle')
-  const active=[...s.filter(o=>o.state==='waiting'),...b,...loading].sort((x,y)=>Number(y.state==='waiting')-Number(x.state==='waiting')||Number(y.state==='busy')-Number(x.state==='busy')||Number(y.kind==='model')-Number(x.kind==='model'))
+  const b=s.filter(o=>o.state==='busy'||o.state==='waiting'), loading=s.filter(o=>o.state==='loading'), rest=s.filter(o=>o.state==='idle')
+  const active=[...s.filter(o=>o.state==='waiting'),...s.filter(o=>o.state==='busy'),...loading].sort((x,y)=>Number(y.state==='waiting')-Number(x.state==='waiting')||Number(y.state==='busy')-Number(x.state==='busy')||Number(y.kind==='model')-Number(x.kind==='model'))
 
-  const headline=b.length?(zh()?b.length+' 位正在工位作业':b.length+' Working at Desks'):loading.length?(zh()?loading.length+' 位加载或排队':loading.length+' Loading'):(zh()?'全员休闲待命':'All Idle')
+  const headline=active.length?(zh()?active.length+' 位正在工位':active.length+' at Desks'):(zh()?'全员休闲待命':'All Idle')
   const deskRow=o=>{
     const note=o.kind==='model'?displayDetail(o):o.kind==='art'?(zh()?'队列 '+fmt(o.queue)+' 项':'Queue '+fmt(o.queue)):o.cpu!=null?'CPU '+o.cpu+'%':kindLabel(o.kind)
     return '<button class="assignment '+o.state+'" data-employee="'+esc(o.id)+'">'+avatar(o)+
@@ -434,7 +441,7 @@ function updateSidebar(cap){
       '<span class="progressLabel"><b>'+esc(stateText(o))+'</b><small id="transit-'+animalIndex(o.id)+'"></small><em>'+(o.elapsed>=1?duration(o.elapsed):(zh()?'刚开工':'now'))+'</em></span></button>'
   }
   $('#pulse').className=b.length?'active':loading.length?'warming':''
-  $('#pulse').innerHTML='<div class="watchHead"><div><small>'+T('onDuty')+'</small><h2>'+headline+'</h2></div><span class="watch-badge">'+active.length+(zh()?' 忙 / ':' busy / ')+rest.length+(zh()?' 闲':' idle')+'</span></div>'+
+  $('#pulse').innerHTML='<div class="watchHead"><div><small>'+T('onDuty')+'</small><h2>'+headline+'</h2></div><span class="watch-badge">'+active.length+(zh()?' 在工位 / ':' at desks / ')+rest.length+(zh()?' 待命':' idle')+'</span></div>'+
     (active.length?'<div class="activeWork">'+active.map(deskRow).join('')+'</div>':'<button class="emptyWork" data-open="capacity">'+(zh()?'全员空闲，点此查看还能加多少任务 ›':'Everyone is idle — click to see spare capacity ›')+'</button>')
   $('#recent').innerHTML=eventRows(4)
 
@@ -469,18 +476,26 @@ function updateSidebar(cap){
 
   const spWrap=$('#sparkWrap')
   if(spWrap){
-    const pts=history5.slice(-24)
+    const dbSeries=(!demoMode&&dbHistory&&Array.isArray(dbHistory.series)&&dbHistory.series.length>=2)?dbHistory.series:null
+    const pts=dbSeries
+      ?dbSeries.slice(-36).map(r=>({cpu:r.cpu??0,ramPct:r.ram_pct??cap.ramPct}))
+      :history5.slice(-24).map(p=>({cpu:p.cpu??0,ramPct:p.ramPct??cap.ramPct}))
     const mkLine=(vals,color)=>{
       if(vals.length<2)return ''
       const step=240/(vals.length-1)
-      const d=vals.map((v,i)=>(i===0?'M':'L')+(i*step).toFixed(1)+' '+(32-Math.min(100,Math.max(0,v||0))*0.28).toFixed(1)).join(' ')
-      return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+      const d=vals.map((v,i)=>(i===0?'M':'L')+(i*step).toFixed(1)+' '+(31-Math.min(100,Math.max(0,v||0))*0.27).toFixed(1)).join(' ')
+      return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>'
     }
-    const cpuVals=pts.map(p=>p.cpu??0)
-    const ramVals=pts.map(()=>cap.ramPct)
-    spWrap.innerHTML='<div class="spark-head"><span>'+(zh()?'实时负载波形（CPU 绿 / 内存 橙）':'Live Load Sparkline (CPU / RAM)')+'</span><span>'+pts.length+' pts</span></div>'+
+    const cpuVals=pts.map(p=>p.cpu)
+    const ramVals=pts.map(p=>p.ramPct)
+    const peakCpu=dbHistory&&!demoMode?dbHistory.peak_cpu:Math.round(Math.max(...cpuVals,m.cpu||0))
+    const peakRam=dbHistory&&!demoMode?dbHistory.peak_ram_pct:Math.round(Math.max(...ramVals,cap.ramPct||0))
+    const tagTxt=dbSeries
+      ?(zh()?('24h 峰值 CPU '+peakCpu+'% · RAM '+peakRam+'%'):('24h peak · CPU '+peakCpu+'% · RAM '+peakRam+'%'))
+      :(pts.length>=2?(zh()?('峰值 CPU '+peakCpu+'% · RAM '+peakRam+'%'):('Peak CPU '+peakCpu+'% · RAM '+peakRam+'%')):(pts.length+' pts'))
+    spWrap.innerHTML='<div class="spark-head"><span>'+(zh()?'负载波形（CPU 绿 / 内存 橙）':'Load Sparkline (CPU / RAM)')+'</span><span>'+esc(tagTxt)+'</span></div>'+
       '<svg class="spark-svg" viewBox="0 0 240 34" preserveAspectRatio="none">'+
-      '<line x1="0" y1="32" x2="240" y2="32" stroke="#cbd5e1" stroke-width="1"/>'+
+      '<line x1="0" y1="31" x2="240" y2="31" stroke="#cbd5e1" stroke-width="1"/>'+
       mkLine(ramVals,'#d97706')+mkLine(cpuVals,'#0d7a55')+'</svg>'
   }
 
@@ -581,7 +596,7 @@ function draw(){
     all:f,busy:f.filter(o=>o.state==='busy'||o.state==='waiting'),loading:f.filter(o=>o.state==='loading'),
     idle:f.filter(o=>o.state==='idle'),alert:f.filter(o=>!['busy','idle','loading','waiting'].includes(o.state)),
   }
-  const fNames=zh()?{all:'全员',busy:'忙碌',loading:'加载',idle:'待命',alert:'离线'}:{all:'All',busy:'Active',loading:'Loading',idle:'Idle',alert:'Offline'}
+  const fNames=zh()?{all:'全员',busy:'作业',loading:'排队',idle:'待命',alert:'离线'}:{all:'All',busy:'Working',loading:'Queued',idle:'Idle',alert:'Offline'}
   const navHtml=Object.entries(groups).filter(([k,v])=>k!=='alert'||v.length||filter==='alert').map(([k,v])=>
     '<button data-filter="'+k+'" class="'+(k===filter?'on ':'')+(k==='alert'?'unknown':k)+'">'+
     (k==='all'?'':'<i class="dot"></i>')+fNames[k]+' <b>'+v.length+'</b></button>'
@@ -678,7 +693,7 @@ async function buildShareCardDataUrl(anonymize){
   ctx.fillText(m.chip+' · '+m.cores+(zh()?' 核 · ':'c · ')+Math.round(m.ram)+' GiB · CPU '+m.cpu+'% · '+(zh()?'真实内存 ':'RAM ')+cap.ramPct+'%',92,74)
 
   // Right KPI pills
-  const busyN=data.staff.filter(o=>o.state==='busy').length
+  const busyN=data.staff.filter(o=>o.state==='busy'||o.state==='waiting'||o.state==='loading').length
   const pill=(x,bg,fg,txt)=>{
     ctx.fillStyle=bg; ctx.beginPath(); ctx.roundRect(x,40,148,32,16); ctx.fill()
     ctx.fillStyle=fg; ctx.font='800 13px system-ui,sans-serif'; ctx.textAlign='center'
@@ -1007,6 +1022,17 @@ async function detectMode(){
   }
 }
 
+async function pollHistory(){
+  if(demoMode)return
+  try{
+    const r=await fetch('/api/history?hours=24',{cache:'no-store',signal:AbortSignal.timeout(2500)})
+    if(r.ok){
+      dbHistory=await r.json()
+      if(data)updateSidebar(calcCapacity(data))
+    }
+  }catch(e){}
+}
+
 async function poll(){
   if(inflight)return
   inflight=true
@@ -1043,7 +1069,7 @@ document.addEventListener('click',e=>{
   if(b.dataset.preset){
     document.querySelectorAll('#demoPresets button').forEach(x=>x.classList.toggle('on',x===b))
     window.AGENT_OFFICE_DEMO.setPreset(b.dataset.preset)
-    events=[];advData=null;poll()
+    history5=[];events=[];advData=null;poll()
   }else if(b.dataset.employee)detail('seat:'+b.dataset.employee)
   else if(b.dataset.seat)detail('seat:'+b.dataset.seat)
   else if(b.dataset.deskId)detail('seat:'+b.dataset.deskId)
@@ -1053,7 +1079,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='langBtn'){
     window.currentLang=zh()?'en':'zh'
     localStorage.setItem('ao_lang',window.currentLang)
-    applyI18n();advData=null;poll();pollAdvice(false)
+    applyI18n();advData=null;poll();pollAdvice(true)
   }else if(b.id==='privacyToggle'){
     privacyMode=!privacyMode
     b.setAttribute('aria-pressed',String(privacyMode))
@@ -1097,6 +1123,10 @@ document.addEventListener('keydown',e=>{
     document.querySelectorAll('#demoPresets button').forEach(x=>x.classList.toggle('on',x.dataset.preset===params.get('preset')))
   }
   await poll()
-  if(!demoMode)setTimeout(()=>pollAdvice(false),1200)
+  if(!demoMode){
+    pollHistory()
+    setTimeout(()=>pollAdvice(false),1200)
+    setInterval(pollHistory,30000)
+  }
   setInterval(poll,2200)
 })()

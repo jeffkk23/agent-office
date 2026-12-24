@@ -13,9 +13,11 @@ import ctypes
 import json
 import os
 import platform
+import queue
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -32,6 +34,74 @@ _PREV_WIN_CPU: Optional[Tuple[int, int]] = None
 _PREV_WIN_PROC_TICKS: Dict[int, Tuple[int, float]] = {}
 _OLLAMA_TRACKER: Dict[str, Tuple[str, float]] = {}
 _CPU_BRAND_CACHE: Optional[str] = None
+_WIN_PS_PROC: Optional[subprocess.Popen] = None
+_WIN_PS_PID: int = 0
+_WIN_PS_QUEUE: Optional[queue.Queue] = None
+
+
+def shutdown_collectors() -> None:
+    """Cleanly terminate any persistent helper process on server exit."""
+    global _WIN_PS_PROC, _WIN_PS_PID, _WIN_PS_QUEUE
+    if _WIN_PS_PROC is not None:
+        try:
+            if _WIN_PS_PROC.stdin:
+                _WIN_PS_PROC.stdin.close()
+            _WIN_PS_PROC.wait(timeout=1.0)
+        except Exception:
+            try:
+                _WIN_PS_PROC.kill()
+            except Exception:
+                pass
+        _WIN_PS_PROC = None
+        _WIN_PS_PID = 0
+        _WIN_PS_QUEUE = None
+
+
+def _recent_session_activity(agent_id: str, window_sec: float = 12.0) -> bool:
+    """Read-only mtime check for Claude Code / Codex local session logs (never reads file contents).
+
+    Detects streaming API activity even when local CLI CPU stays < 1%.
+    """
+    now = time.time()
+    home = Path.home()
+    roots: List[Path] = []
+    if agent_id == "claude-code":
+        roots = [home / ".claude" / "projects"]
+    elif agent_id == "codex":
+        roots = [home / ".codex" / "sessions"]
+    else:
+        return False
+
+    checked = 0
+    for root in roots:
+        if not root.is_dir():
+            continue
+        try:
+            # Check top-level and 2 levels deep with strict budget so sampling stays <2ms
+            stack = [(root, 0)]
+            while stack and checked < 120:
+                cur, depth = stack.pop()
+                try:
+                    with os.scandir(cur) as it:
+                        for entry in it:
+                            checked += 1
+                            if checked >= 120:
+                                break
+                            try:
+                                st = entry.stat(follow_symlinks=False)
+                            except OSError:
+                                continue
+                            if entry.is_file(follow_symlinks=False):
+                                if entry.name.endswith(".jsonl") and (now - st.st_mtime) <= window_sec:
+                                    return True
+                            elif entry.is_dir(follow_symlinks=False) and depth < 3:
+                                if (now - st.st_mtime) <= 86400:
+                                    stack.append((Path(entry.path), depth + 1))
+                except OSError:
+                    continue
+        except OSError:
+            continue
+    return False
 
 
 def _run(args: List[str], timeout: float = 3.0) -> str:
@@ -401,13 +471,34 @@ def collect_models(procs: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[D
         p["cpu"] for p in (procs or []) if "ollama" in p["name"].lower() or "ollama" in p["cmd"].lower()
     )
 
-    # 1) Ollama (/api/ps) — track expires_at shifts & runner CPU to detect real busy vs long-idle models
+    # 1) Ollama (/api/ps) — track expires_at shifts + per-runner CPU without misflagging long generations idle
     ollama_ok = False
+    ollama_procs = [
+        p for p in (procs or []) if "ollama" in p["name"].lower() or "ollama" in p["cmd"].lower()
+    ]
     try:
         ps = _http_json("http://127.0.0.1:11434/api/ps", timeout=0.9)
         ollama_ok = True
-        for item in ps.get("models") or []:
+        ol_models = ps.get("models") or []
+        single_ol = len(ol_models) == 1
+        runner_hot = ollama_runner_cpu >= 15.0
+        # Identify most recently active non-embedding model as fallback owner during long generation when expires_at hasn't ticked yet
+        fallback_busy_mid = ""
+        if runner_hot and not single_ol and ol_models:
+            non_embed = [m for m in ol_models if "embed" not in str(m.get("name") or "").lower()]
+            pool = non_embed or ol_models
+            pool.sort(
+                key=lambda x: (
+                    _OLLAMA_TRACKER.get(str(x.get("name") or x.get("model") or ""), ("", 0.0))[1],
+                    float(x.get("size_vram") or x.get("size") or 0),
+                ),
+                reverse=True,
+            )
+            fallback_busy_mid = str(pool[0].get("name") or pool[0].get("model") or "")
+
+        for item in ol_models:
             mid = item.get("name") or item.get("model") or "ollama-model"
+            digest = str(item.get("digest") or "")[:12]
             vram_bytes = item.get("size_vram") or item.get("size") or 0
             gb = round(vram_bytes / (2**30), 1)
             key = f"ollama:{mid}"
@@ -416,9 +507,23 @@ def collect_models(procs: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[D
             seen_ids.add(key)
             exp = str(item.get("expires_at") or "")
             prev_exp, last_active = _OLLAMA_TRACKER.get(mid, (exp, now))
-            is_busy = (prev_exp != "" and exp != prev_exp) or ollama_runner_cpu >= 15.0
+            exp_changed = prev_exp != "" and exp != prev_exp
+            direct_runner_cpu = sum(
+                p["cpu"]
+                for p in ollama_procs
+                if (digest and digest in p["cmd"]) or (mid.split(":")[0].lower() in p["cmd"].lower())
+            )
+            is_busy = (
+                exp_changed
+                or direct_runner_cpu >= 10.0
+                or (single_ol and runner_hot)
+                or (runner_hot and mid == fallback_busy_mid)
+            )
             if is_busy:
                 last_active = now
+            elif runner_hot:
+                # While Ollama runner is actively computing, don't let long generation trigger false idle-hog unload
+                last_active = max(last_active, now - 300.0)
             _OLLAMA_TRACKER[mid] = (exp, last_active)
             found.append(
                 {
@@ -543,24 +648,79 @@ def collect_models(procs: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[D
     return found, engines
 
 
+def _win_poll_processes(timeout: float = 4.5) -> List[Dict[str, Any]]:
+    """Reuse a single persistent hidden PowerShell worker with strict read timeout to avoid hangs & 3s CPU spikes."""
+    global _WIN_PS_PROC, _WIN_PS_PID, _WIN_PS_QUEUE
+    loop_script = (
+        "[Console]::OutputEncoding=[Text.Encoding]::UTF8; "
+        "while(($l=[Console]::In.ReadLine()) -ne $null){ "
+        "  try { "
+        "    $j = Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine,WorkingSetSize,KernelModeTime,UserModeTime | ConvertTo-Json -Compress; "
+        "    if(-not $j){ $j = '[]' }; "
+        "    [Console]::Out.WriteLine($j); [Console]::Out.Flush() "
+        "  } catch { [Console]::Out.WriteLine('[]'); [Console]::Out.Flush() } "
+        "}"
+    )
+
+    def _stdout_reader(proc: subprocess.Popen, q: queue.Queue) -> None:
+        assert proc.stdout is not None
+        try:
+            for ln in proc.stdout:
+                q.put(ln)
+        except Exception:
+            pass
+        q.put(None)
+
+    for _ in range(2):
+        if _WIN_PS_PROC is None or _WIN_PS_PROC.poll() is not None or _WIN_PS_QUEUE is None:
+            shutdown_collectors()
+            proc = subprocess.Popen(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", loop_script],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            q: queue.Queue = queue.Queue()
+            threading.Thread(target=_stdout_reader, args=(proc, q), daemon=True).start()
+            _WIN_PS_PROC = proc
+            _WIN_PS_PID = proc.pid
+            _WIN_PS_QUEUE = q
+        try:
+            assert _WIN_PS_PROC.stdin is not None and _WIN_PS_QUEUE is not None
+            # Drain any stale buffered lines before requesting a fresh sample
+            while not _WIN_PS_QUEUE.empty():
+                try:
+                    _WIN_PS_QUEUE.get_nowait()
+                except queue.Empty:
+                    break
+            _WIN_PS_PROC.stdin.write(b"go\n")
+            _WIN_PS_PROC.stdin.flush()
+            line = _WIN_PS_QUEUE.get(timeout=timeout)
+            if not line:
+                shutdown_collectors()
+                continue
+            items = json.loads(line.decode("utf-8", "replace"))
+            if isinstance(items, dict):
+                items = [items]
+            return items if isinstance(items, list) else []
+        except Exception:
+            shutdown_collectors()
+    return []
+
+
 def _list_processes() -> List[Dict[str, Any]]:
     """Lightweight process table across macOS, Linux, and Windows."""
     procs: List[Dict[str, Any]] = []
     if IS_WIN:
         try:
-            ps_cmd = (
-                "Get-CimInstance Win32_Process | "
-                "Select-Object ProcessId,Name,CommandLine,WorkingSetSize,KernelModeTime,UserModeTime | "
-                "ConvertTo-Json -Compress"
-            )
-            raw = _run(["powershell", "-NoProfile", "-Command", ps_cmd], timeout=4.0)
-            items = json.loads(raw) if raw.strip() else []
-            if isinstance(items, dict):
-                items = [items]
+            items = _win_poll_processes()
             now_mono = time.monotonic()
             next_ticks: Dict[int, Tuple[int, float]] = {}
             for it in items:
                 pid = int(it.get("ProcessId") or 0)
+                if pid == _WIN_PS_PID:
+                    continue
                 name = str(it.get("Name") or "")
                 cmd = str(it.get("CommandLine") or name)
                 mb = round(int(it.get("WorkingSetSize") or 0) / (1024 * 1024))
@@ -684,7 +844,7 @@ def collect_agents(
             used_pids.add(p["pid"])
         cpu = round(sum(p["cpu"] for p in matched), 1)
         mb = sum(p["mb"] for p in matched)
-        state = "busy" if cpu >= 3.0 else "idle"
+        state = "busy" if (cpu >= 3.0 or _recent_session_activity(aid)) else "idle"
         extra = {}
         if aid == "comfyui":
             try:
@@ -731,7 +891,7 @@ def collect_agents(
                     "state": str(w.get("state") or "busy"),
                     "cpu": w.get("cpu"),
                     "mb": w.get("mb"),
-                    "via": "Webhook",
+                    "via": str(w.get("via") or "Webhook")[:24],
                     "last": w.get("at"),
                 }
             )

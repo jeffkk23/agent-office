@@ -261,5 +261,35 @@ window.AGENT_OFFICE_DEMO = (() => {
     };
   }
 
-  return { setPreset, getPreset: () => currentKey, triggerBurst, addTempAgent, nextSnapshot };
+  const HISTORY_CURVES = {
+    studio512: {
+      cpu: [18, 22, 19, 25, 31, 28, 36, 42, 39, 44, 52, 49, 46, 54, 58, 51, 47, 50, 53, 49, 46, 51, 49, 49],
+      ram: [46, 46, 47, 48, 50, 50, 52, 53, 54, 55, 56, 57, 57, 58, 59, 59, 58, 59, 59, 60, 59, 59, 59, 59],
+    },
+    mac16: {
+      cpu: [24, 28, 35, 42, 48, 45, 52, 59, 66, 61, 58, 64, 71, 68, 63, 60, 65, 69, 64, 62, 66, 63, 61, 62],
+      ram: [56, 58, 62, 66, 70, 72, 75, 78, 81, 82, 83, 84, 86, 86, 87, 87, 87, 88, 88, 88, 88, 88, 88, 88],
+    },
+    mini64: {
+      cpu: [12, 15, 18, 22, 19, 25, 31, 28, 24, 21, 26, 29, 34, 30, 27, 23, 25, 28, 26, 24, 22, 27, 25, 25],
+      ram: [38, 39, 41, 43, 44, 46, 48, 49, 50, 50, 51, 51, 52, 52, 52, 51, 52, 52, 52, 52, 52, 52, 52, 52],
+    },
+    gpu4090: {
+      cpu: [14, 18, 26, 33, 29, 36, 41, 38, 34, 28, 32, 37, 42, 39, 35, 31, 33, 36, 32, 29, 34, 32, 30, 31],
+      ram: [26, 27, 29, 31, 32, 33, 34, 34, 35, 34, 35, 35, 36, 36, 35, 35, 35, 36, 36, 35, 36, 36, 36, 36],
+    },
+  };
+
+  function seedHistory(key) {
+    const k = HISTORY_CURVES[key] ? key : currentKey;
+    const c = HISTORY_CURVES[k];
+    const now = Date.now() / 1000;
+    return c.cpu.map((cpu, i) => ({
+      at: now - (c.cpu.length - i) * 180,
+      cpu,
+      ramPct: c.ram[i],
+    }));
+  }
+
+  return { setPreset, getPreset: () => currentKey, triggerBurst, addTempAgent, nextSnapshot, seedHistory };
 })();

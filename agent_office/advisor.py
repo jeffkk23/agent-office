@@ -97,7 +97,7 @@ def build_rule_advice(snapshot: Dict[str, Any], lang: str = "zh") -> Dict[str, A
     gpu = m.get("gpu")
     pressure = int(m.get("pressure") or 1)
     models = [o for o in staff if o.get("kind") == "model"]
-    busy = [o for o in staff if o.get("state") in ("busy", "loading")]
+    busy = [o for o in staff if o.get("state") in ("busy", "loading", "waiting")]
     now = float(snapshot.get("at") or time.time())
 
     # Detect idle heavy models (>10 min untouched while memory is tight)

@@ -1,78 +1,75 @@
 <div align="center">
 
-<img src="web/favicon.svg" width="72" height="72" alt="Agent Office Logo" />
+<img src="web/favicon.svg" width="56" height="56" alt="Agent Office" />
 
 # Agent Office
 
-**Turn your local LLMs, coding agents & scripts into a live visual AI office — with a real-time Memory Guard and a configurable AI COO.**
+**A zero-dependency visual floorplan, memory guard, and inference physics lab for your local LLMs and coding agents.**
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-[![Live Demo](https://img.shields.io/badge/Live_Demo-Try_Now_in_Browser-10b981?style=for-the-badge)](https://jeffkk23.github.io/agent-office/)
-[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero_(Python_Stdlib)-0f2928?style=for-the-badge)](#quick-start-30-seconds)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue?style=for-the-badge)](LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-jeffkk23.github.io-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/)
+[![Python 3.9+ Stdlib](https://img.shields.io/badge/Dependencies-Python_3.9+_Stdlib_Only-0f2928?style=flat-square)](#quick-start)
+[![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=flat-square)](LICENSE)
 
 <br />
 
 <a href="https://jeffkk23.github.io/agent-office/">
-  <img src="assets/hero-en.png" alt="Agent Office Live Studio" width="100%" />
+  <img src="assets/demo-en.gif" alt="Agent Office live demo animation" width="100%" />
 </a>
 
-*Works on **16GB MacBooks**, **64GB Mac Minis**, **512GB Mac Studios**, and **NVIDIA Windows / Linux rigs** — zero build step, zero telemetry.*
+*Zero `pip install`, zero `npm install`, zero Docker, zero telemetry. Runs on 16GB MacBooks, 64GB Mac Minis, 512GB Mac Studios, and NVIDIA Windows/Linux boxes.*
 
 </div>
 
 ---
 
-## Why Agent Office?
+## Why I built this
 
-Running local AI in 2026 means juggling **Ollama / LM Studio**, **Claude Code / Codex / OpenClaw**, **ComfyUI**, and background scripts — all hidden inside terminal windows.
+Running local AI today usually means juggling Ollama or LM Studio alongside Claude Code, Codex, ComfyUI, and background scripts across ten terminal tabs. Three annoyances kept biting me every day:
 
-Every local AI user hits the same 3 walls:
-1. **The Memory Guessing Game (especially on 16GB–64GB Macs):** macOS `Pages free` hides reclaimable file cache and misleads you. How many more `7B / 14B / 32B / 70B` models or agents can you safely load before triggering swap thrashing?
-2. **Invisible Digital Coworkers:** You have 5–15 local models and background agents running, but you can't tell at a glance who is working, who is queued, and who is sitting idle burning RAM.
-3. **Dumb Dashboards Give Numbers, Not Advice:** `htop` and Grafana throw charts at you, never telling you *"your machine is 88% full — run `ollama stop llama3.2:8b` to reclaim 4.9 GiB right now"*.
+1. **Unified Memory guesswork on macOS.** `vm_stat` `Pages free` counts reclaimable file cache poorly, so it is hard to tell how much real VRAM headroom is left before a 14B/32B model triggers swap thrashing.
+2. **Silent agent stalls.** Coding agents sit blocked on a permission prompt in a background terminal tab for twenty minutes while you assume they are still working.
+3. **Charts without prescriptions.** `htop` shows percentages, not *"you have an idle 8B model holding 4.9 GiB — run `ollama stop llama3.2:8b` to clear room."*
 
-**Agent Office solves all three in one zero-dependency command.**
-
----
-
-## Key Features (v0.2)
-
-- **🏢 Instant Busy/Idle Visual Floorplan (with Crafted Details):** Idle models and agents relax in the top **Cafe / Lounge / Quiet Study** (watch the sleeping studio cat wake up when ≥5 workers go into crunch mode!). When a task runs (3s local sampling, sub-second via Hooks/Webhook), workers sprint to their desks and light up orange or blue.
-- **🚨 Claude Code White-Box Hooks & Red Approval Flags (`--install-hooks`):**
-  - Run `python3 office.py --install-hooks` to safely attach non-blocking read-only hooks to Claude Code.
-  - See exact live tool actions (`Edit auth.ts`, `Bash pytest`) and get a **flashing red "NEEDS YOU" flag + browser tab badge + optional chime** the instant an agent blocks waiting for your permission.
-- **🧮 Local LLM Inference Physics Lab (VRAM × KV Cache × tok/s):**
-  - Click **VRAM Lab** to simulate adding any open-weights model (`Qwen3`, `DeepSeek-R1`, `Gemma 4`, `Llama 3.3`, including **GQA/MLA & MoE** active params) with custom quantization (`Q4_K_M`, `MLX-4bit`, `Q8_0`, `BF16`), context window (`4K → 128K`), parallel slots, and KV precision (`FP16 / Q8_0 / Q4_0`) — predicting exact VRAM footprint and decode `tok/s` from your chip's real memory bandwidth.
-- **🧯 Real Memory Guard + 7-Day SQLite Blackbox:**
-  - Mirrors macOS Activity Monitor (`Anonymous + Wired + Compressed`) + NVIDIA `nvidia-smi`, draws **live dashed Open Desks** (auto-scaled from 16GB to 512GB), records a **7-day zero-dependency SQLite history** with live load sparklines, flags long-idle memory hogs, and offers confirmation-gated one-click `ollama stop` / `lms unload`.
-- **🧠 History-Aware AI COO (Local LLM or Any OpenAI-Compatible API + Custom Prompts):**
-  - Feeds your 24h–7d history into either your **free local Ollama / LM Studio model** or **any OpenAI-compatible API** with customizable System Prompts and 3 personas (**AI COO**, **Memory Guard Doctor**, **Throughput Maximizer**).
-- **⌨️ Developer Craft (`⌘K` Command Palette + Physical Mechanical Keyboard Audio + Share Card):**
-  - Hit `Ctrl+K` / `⌘K` to jump to any worker or tool; toggle **optional Web Audio tactile mechanical keystrokes** whose typing cadence scales with live busy workers; click **Share Card** for a 2x Retina privacy-safe PNG.
+Agent Office fixes all three in a single `python3 office.py` command.
 
 ---
 
-## Live Interactive Demo (Zero Install)
+## What it does
 
-👉 **[Launch Agent Office Live Demo](https://jeffkk23.github.io/agent-office/)**
-
-Switch instantly between 4 real hardware tiers right in your browser:
-- 🚀 **512GB Mac Studio** — One-person AI studio at peak workload
-- ⚠️ **16GB MacBook Air** — Watch **Memory Guard** catch an idle 8B hog & prescribe a fix
-- 💻 **64GB Mac Mini** — Balanced Ollama 32B + Claude Code + Codex setup
-- 🎮 **NVIDIA RTX 4090 (24GB)** — Dedicated VRAM ledger + vLLM + ComfyUI
+- **Busy / idle studio floorplan.** Idle models and agents hang out in the top lounge (cafe, living area with a studio cat that wakes up at high load, and quiet study). When a task starts, workers walk to their desks and light up orange (active), blue (loading/queued), or red (blocked on approval).
+- **Claude Code white-box hooks (`--install-hooks`).** Attaches isolated (`python -I`), silent, non-blocking hooks to `~/.claude/settings.json`. Shows live tool actions (`Edit auth.ts`, `Bash pytest`), raises a flashing red **APPROVE** flag with browser tab notification and chime when Claude blocks on permission, and exits silently (`0`) if Agent Office is closed. Also checks read-only session `mtime` for Claude Code and Codex so agents waiting on streaming API responses stay visibly active even at <1% CPU.
+- **VRAM, KV-Cache & tok/s Physics Lab.** Simulates loading open-weights models (`Qwen3`, `DeepSeek-R1`, `Gemma 4`, `Llama 3.3`) across quantizations (`Q4_K_M`, `MLX-4bit`, `Q6_K`, `Q8_0`, `BF16`), context sizes (`4K–128K`), parallel slots, and KV precision (`FP16 / Q8_0 / Q4_0`). Models GQA, Gemma 4 hybrid sliding-window attention (50 SWA + 12 global layers), DeepSeek MLA (`kv_lora_rank + qk_rope_head_dim`), MoE active parameters, and chip memory bandwidth (`M1–M4 Ultra`, `RTX 3060–5090`, `A100/H100`).
+- **Real Memory Guard & 7-day SQLite history.** Mirrors macOS Activity Monitor (`Anonymous + Wired + Compressed`) and NVIDIA `nvidia-smi`, scales live dashed **Open Desks** from 16GB to 512GB, records 7 days of CPU/RAM/model usage in local `sqlite3` (rendered live in the 24h sparkline), flags long-idle memory hogs, and supports confirmation-gated local `ollama stop` / `lms unload`.
+- **Optional AI COO advisor.** Works out-of-the-box with a deterministic zero-API rules engine, automatically prefers an idle local Ollama/LM Studio model when available, or connects to any OpenAI-compatible API with customizable System Prompts and 3 built-in personas.
+- **Small touches.** `⌘K` / `Ctrl+K` command palette, optional Web Audio synthesized mechanical keyboard ambience (cadence scales with active workers), one-click EN/ZH language toggle, and a browser-rendered 2x Retina privacy-safe PNG share card.
 
 <p align="center">
-  <img src="assets/demo-tight-ram.png" alt="16GB MacBook Memory Guard Demo" width="96%" />
+  <img src="assets/hero-en.png" alt="Agent Office full dashboard (512GB Mac Studio preset)" width="100%" />
 </p>
 
 ---
 
-## Quick Start (30 Seconds)
+## Try it in your browser (no install)
 
-Requires only **Python 3.9+** (zero `pip install`, zero `npm install`, zero Docker).
+**[Launch Interactive Live Demo](https://jeffkk23.github.io/agent-office/)**
+
+Switch across 4 hardware presets directly in the browser:
+- **512GB Mac Studio** — High-concurrency studio workload
+- **16GB MacBook Air** — Memory Guard catching an idle 8B hog at 88% RAM
+- **64GB Mac Mini** — Balanced 32B local LLM + coding agents
+- **NVIDIA RTX 4090 (24GB)** — Dedicated VRAM ledger + vLLM + ComfyUI
+
+<p align="center">
+  <img src="assets/demo-tight-ram.png" alt="16GB MacBook Memory Guard alert" width="96%" />
+</p>
+
+---
+
+## Quick Start
+
+Requires only **Python 3.9+**. No virtual environment or packages needed.
 
 ```bash
 git clone https://github.com/jeffkk23/agent-office.git
@@ -81,70 +78,61 @@ cd agent-office
 # macOS / Linux
 python3 office.py
 
-# Windows (PowerShell / CMD)
+# Windows
 python office.py
 ```
 
-Other handy modes:
+Common flags:
 
 ```bash
-# Monitor a remote Mac Studio or Linux GPU server over SSH (zero remote install)
+# Attach read-only, non-blocking Claude Code hooks (approval flags & live actions)
+python3 office.py --install-hooks
+python3 office.py --uninstall-hooks
+
+# Monitor a remote Mac Studio or Linux GPU host over SSH (streams probe via stdin; installs nothing remotely)
 python3 office.py --ssh my-mac-studio
 
-# Launch the interactive 4-preset demo locally
+# Run the 4-preset interactive demo locally
 python3 office.py --demo
 
-# Custom port
+# Bind a custom port
 python3 office.py --port 8080
 ```
 
 ---
 
-## Connect Any Custom Agent in 1 Line
-
-Make any script, cron job, or agent walk to a desk and light up when it starts working:
+## Report any custom script or agent in 1 line
 
 ```bash
-# macOS / Linux (Bash)
+# Walk to a desk and start working
 curl -X POST http://127.0.0.1:18942/api/report \
   -H "Content-Type: application/json" \
   -d '{"id":"research-bot","title":"Research Bot","state":"busy","task":"Analyzing 20 papers"}'
 
-# Done — walk back to the cafe lounge
+# Return to the lounge
 curl -X POST http://127.0.0.1:18942/api/report \
   -H "Content-Type: application/json" \
   -d '{"id":"research-bot","title":"Research Bot","state":"idle"}'
 ```
 
 Windows PowerShell:
+
 ```powershell
 Invoke-RestMethod -Method Post -Uri http://127.0.0.1:18942/api/report `
   -ContentType "application/json" `
   -Body '{"id":"research-bot","title":"Research Bot","state":"busy","task":"Analyzing 20 papers"}'
 ```
 
-Or register persistent local daemons by copying `examples/agents.example.json` to `agents.json` (git-ignored).
-
----
-
-## How It Compares
-
-| Feature | `htop` / Activity Monitor | Pixel-Art Agent UIs | Static LLM RAM Calculators | **Agent Office** |
-|---|:---:|:---:|:---:|:---:|
-| Zero-dependency 1-command start | ✅ | ❌ (Heavy stack) | ✅ | **✅ (Python stdlib)** |
-| Live Ollama / LM Studio / Coding Agents | ❌ | Partial | ❌ | **✅ Auto-discovered** |
-| True macOS Unified Memory & VRAM Guard | Partial | ❌ | Static only | **✅ Real-time + Open Desks** |
-| Actionable AI COO (Custom API & Prompt) | ❌ | ❌ | ❌ | **✅ Local + Any API** |
-| 1-click Privacy-Safe Share Card | ❌ | ❌ | ❌ | **✅ 2x Retina PNG** |
+For persistent local daemons, copy `examples/agents.example.json` to `agents.json` (git-ignored).
 
 ---
 
 ## Privacy & Security
 
-- **100% Local & Read-Only:** Binds to `127.0.0.1` by default, never phones home, never executes destructive commands automatically.
-- **API Keys Stay Local:** When running locally via `office.py`, keys are saved only in git-ignored `config.local.json` and masked before ever returning to the browser UI. (In the static GitHub Pages Demo, if you optionally enter an API key to test AI COO, your browser calls your chosen API endpoint directly — Agent Office has no backend server.)
-- **Zero Remote Footprint:** `--ssh` mode streams a read-only Python probe over stdin — nothing is written or installed on your remote host.
+- **Localhost only by default:** Binds `127.0.0.1`, checks `Host` / `Origin` / `Sec-Fetch-Site` + JSON `Content-Type` CSRF guards on all `POST` endpoints, and never sends telemetry.
+- **No accidental cloud calls:** `auto` advisor mode only uses local Ollama/LM Studio or built-in rules — external APIs are called only when you explicitly switch provider to `OpenAI-Compatible API`. API keys are stored in git-ignored `config.local.json`, masked before returning to the UI, and environment-variable keys are never written to disk.
+- **Isolated hooks & safe unloads:** Claude Code hooks run under `python -I` (ignoring workspace shadowing) and silently exit `0` when the server is stopped. Local unload commands use strict regex allowlists and argument arrays (no shell interpolation).
 
 ## License
 
-[MIT](LICENSE) — PRs for new agent detectors, hardware probes, and prompt templates are very welcome!
+[MIT](LICENSE) — PRs for additional agent detectors, hardware bandwidth profiles, and prompt presets are welcome.

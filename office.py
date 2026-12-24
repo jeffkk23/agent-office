@@ -29,7 +29,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from agent_office import __version__
 from agent_office.advisor import compute_capacity, run_coo_advice
-from agent_office.collector import collect_local_snapshot
+from agent_office.collector import collect_local_snapshot, shutdown_collectors
 from agent_office.config import ConfigStore
 from agent_office.history import HistoryStore
 from agent_office.hooks import install_claude_hooks, parse_claude_hook_event, uninstall_claude_hooks
@@ -83,10 +83,11 @@ def safe_unload_local_model(engine: str, model_id: str) -> Tuple[bool, str]:
 
 
 class OfficeRuntime:
-    def __init__(self, args: argparse.Namespace) -> None:
+    def __init__(self, args: argparse.Namespace, root: Optional[Path] = None) -> None:
+        base_root = Path(root) if root is not None else ROOT
         self.args = args
-        self.store = ConfigStore(ROOT)
-        self.history = HistoryStore(ROOT / "office_history.db")
+        self.store = ConfigStore(base_root)
+        self.history = HistoryStore(base_root / "office_history.db")
         self.stop = threading.Event()
         self.wake = threading.Event()
         self.lock = threading.Lock()
@@ -94,35 +95,56 @@ class OfficeRuntime:
         self.error: str = ""
         self.webhook_agents: Dict[str, Dict[str, Any]] = {}
         self.adv_lock = threading.Lock()
-        self.adv_state: Dict[str, Any] = {
+        self.adv_states: Dict[str, Dict[str, Any]] = {
+            "en": self._empty_adv("en"),
+            "zh": self._empty_adv("zh"),
+        }
+        self.adv_gen: Dict[str, int] = {"en": 0, "zh": 0}
+        self.last_advice_auto = 0.0
+
+    @staticmethod
+    def _empty_adv(lang: str) -> Dict[str, Any]:
+        return {
             "status": "idle",
             "mode": "",
+            "lang": lang,
             "model_full": "",
             "data": None,
             "at": 0,
             "elapsed": 0,
             "error": "",
         }
-        self.last_advice_auto = 0.0
 
-    def trigger_advice(self, force: bool = False, lang: str = "zh") -> None:
+    def get_advice_state(self, lang: str = "en") -> Dict[str, Any]:
+        norm = "zh" if str(lang).lower().startswith("zh") else "en"
         with self.adv_lock:
-            if self.adv_state["status"] == "loading":
-                return
-            if not self.snapshot:
-                return
-            if not force and self.adv_state["data"] and time.time() - self.adv_state["at"] < 600:
-                return
-            self.adv_state = dict(self.adv_state, status="loading", error="")
+            return dict(self.adv_states[norm])
 
-        snap_copy = dict(self.snapshot)
+    def trigger_advice(self, force: bool = False, lang: str = "en") -> None:
+        norm_lang = "zh" if str(lang).lower().startswith("zh") else "en"
+        with self.lock:
+            snap_copy = dict(self.snapshot) if self.snapshot else None
+        if not snap_copy:
+            return
+        with self.adv_lock:
+            cur = self.adv_states[norm_lang]
+            if cur["status"] == "loading":
+                return
+            if not force and cur["data"] and time.time() - cur["at"] < 600:
+                return
+            self.adv_gen[norm_lang] += 1
+            my_gen = self.adv_gen[norm_lang]
+            self.adv_states[norm_lang] = dict(cur, status="loading", lang=norm_lang, error="")
+
         cfg = self.store.load()
         hist_summary = self.history.get_summary(hours=24)
 
         def _worker() -> None:
-            res = run_coo_advice(snap_copy, cfg["ai_coo"], lang=lang, history_summary=hist_summary)
+            res = run_coo_advice(snap_copy, cfg["ai_coo"], lang=norm_lang, history_summary=hist_summary)
+            res["lang"] = norm_lang
             with self.adv_lock:
-                self.adv_state = res
+                if self.adv_gen[norm_lang] == my_gen:
+                    self.adv_states[norm_lang] = res
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -148,7 +170,7 @@ class OfficeRuntime:
         with self.lock:
             self.webhook_agents[wid] = entry
             if self.snapshot and isinstance(self.snapshot.get("staff"), list):
-                staff = list(self.snapshot["staff"])
+                staff = [dict(s) for s in self.snapshot["staff"]]
                 existing = next((s for s in staff if s.get("id") == wid), None)
                 if existing:
                     existing["state"] = entry["state"]
@@ -174,9 +196,10 @@ class OfficeRuntime:
         return entry
 
     def _record_and_maybe_advise(self, data: Dict[str, Any], cfg: Dict[str, Any]) -> None:
-        first = self.snapshot is None
-        self.snapshot = data
-        self.error = ""
+        with self.lock:
+            first = self.snapshot is None
+            self.snapshot = data
+            self.error = ""
         try:
             cap = compute_capacity(data)
             self.history.record_snapshot(data, cap)
@@ -258,15 +281,23 @@ class OfficeRuntime:
                         now = time.time()
                         for wid, w in self.webhook_agents.items():
                             if now - w["at"] <= w["ttl"]:
-                                data["staff"].append({
-                                    "id": wid,
-                                    "title": w["title"],
-                                    "detail": w["task"] or "Webhook Agent",
-                                    "kind": w["kind"],
-                                    "state": w["state"],
-                                    "via": w.get("via") or "Webhook",
-                                    "last": w["at"],
-                                })
+                                existing = next((s for s in data["staff"] if s.get("id") == wid), None)
+                                if existing:
+                                    existing["state"] = w["state"]
+                                    if w.get("task"):
+                                        existing["detail"] = w["task"]
+                                    existing["via"] = w.get("via") or "Webhook"
+                                    existing["last"] = w["at"]
+                                else:
+                                    data["staff"].append({
+                                        "id": wid,
+                                        "title": w["title"],
+                                        "detail": w["task"] or "Webhook Agent",
+                                        "kind": w["kind"],
+                                        "state": w["state"],
+                                        "via": w.get("via") or "Webhook",
+                                        "last": w["at"],
+                                    })
                     self._record_and_maybe_advise(data, self.store.load())
                     self.wake.wait(3.0)
                     self.wake.clear()
@@ -342,7 +373,10 @@ def make_handler(runtime: OfficeRuntime, host_header: str):
             if path == "/api/snapshot":
                 if self.headers.get("X-Office") == "refresh":
                     runtime.wake.set()
-                self._send_json(200, {"data": runtime.snapshot, "error": runtime.error, "demo": bool(runtime.args.demo)})
+                with runtime.lock:
+                    snap_out = runtime.snapshot
+                    err_out = runtime.error
+                self._send_json(200, {"data": snap_out, "error": err_out, "demo": bool(runtime.args.demo)})
                 return
             if path == "/api/config":
                 self._send_json(200, runtime.store.public_view())
@@ -356,11 +390,11 @@ def make_handler(runtime: OfficeRuntime, host_header: str):
                 return
             if path == "/api/advice":
                 force = qs.get("refresh", ["0"])[0] == "1"
-                lang = qs.get("lang", ["zh"])[0]
-                if force or (runtime.adv_state["status"] == "idle" and runtime.snapshot):
+                lang = "zh" if qs.get("lang", ["en"])[0].lower().startswith("zh") else "en"
+                st = runtime.get_advice_state(lang)
+                if force or (st["status"] == "idle" and runtime.snapshot):
                     runtime.trigger_advice(force=force, lang=lang)
-                with runtime.adv_lock:
-                    self._send_json(200, runtime.adv_state)
+                self._send_json(200, runtime.get_advice_state(lang))
                 return
 
             rel = "index.html" if path == "/" else path.lstrip("/")
@@ -436,10 +470,9 @@ def make_handler(runtime: OfficeRuntime, host_header: str):
                 self._send_json(200 if ok else 400, {"ok": ok, "message": msg})
                 return
             if parsed.path == "/api/advice":
-                lang = str(body.get("lang") or "zh")
+                lang = "zh" if str(body.get("lang") or "en").lower().startswith("zh") else "en"
                 runtime.trigger_advice(force=True, lang=lang)
-                with runtime.adv_lock:
-                    self._send_json(200, runtime.adv_state)
+                self._send_json(200, runtime.get_advice_state(lang))
                 return
 
             self.send_error(404)
@@ -493,6 +526,7 @@ def main() -> None:
     finally:
         runtime.stop.set()
         runtime.wake.set()
+        shutdown_collectors()
         server.server_close()
 
 

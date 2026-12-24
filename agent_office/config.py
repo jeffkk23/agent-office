@@ -163,25 +163,25 @@ class ConfigStore:
 
 def tier_profile(gpu_safe_gb: float, unified: bool = True) -> Dict[str, Any]:
     """Return smart model-slot sizing tiers adapted to the machine's actual RAM/VRAM."""
-    if gpu_safe_gb <= 10:
+    if gpu_safe_gb <= 12:
         return {
             "tier": "compact",
             "small_label": "3B",
             "small_gb": 2.4,
             "large_label": "7B",
             "large_gb": 5.2,
-            "recommended_zh": "单常驻 1 个 3B–7B (Q4_K_M) + 轻量 Embedding，避免双模型常驻触发交换内存。",
-            "recommended_en": "Keep 1× 3B–7B (Q4_K_M) + tiny embedding; avoid loading two LLMs at once.",
+            "recommended_zh": "16GB 黄金配比：仅常驻 1 个 7B/8B (Q4_K_M) + 0.3G 向量模型，上下文锁 8k–16k，避免双模型常驻触发交换内存。",
+            "recommended_en": "16GB sweet spot: keep 1× 7B/8B (Q4_K_M) + tiny embeddings, cap context at 8k–16k to avoid swap thrashing.",
         }
-    if gpu_safe_gb <= 24:
+    if gpu_safe_gb <= 26:
         return {
             "tier": "laptop",
             "small_label": "7B",
             "small_gb": 5.2,
             "large_label": "14B",
             "large_gb": 10.0,
-            "recommended_zh": "16–32GB 黄金配比：1 个 7B/8B 快答主力 + 1 个 14B 精读按需加载，上下文控制在 8k–16k 防爆内存。",
-            "recommended_en": "16–32GB sweet spot: 1× 7B/8B daily driver + on-demand 14B (Q4_K_M), cap KV context to 8k–16k.",
+            "recommended_zh": "24–32GB 黄金配比：1 个 14B 主力推理 (Q4_K_M) + 1 个 7B 快答或按需切换，保留 ≥6GB 给编码 Agent 与 IDE。",
+            "recommended_en": "24–32GB sweet spot: 1× 14B primary (Q4_K_M) + 1× 7B fast helper, keeping ≥6GB free for IDE & coding agents.",
         }
     if gpu_safe_gb <= 80:
         return {

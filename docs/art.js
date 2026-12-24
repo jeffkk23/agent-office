@@ -699,9 +699,10 @@ const officeScene=(()=>{
     }
     const aMeta=svgRoot.querySelector('#zone-agent-meta')
     if(aMeta){
+      const aBusy=agentStaff.filter(o=>o.state==='busy'||o.state==='waiting'||o.state==='loading').length
       aMeta.textContent=zh
-        ?(agentStaff.length+' 在岗 · 还可加 +'+freeAgentCount+' 席')
-        :(agentStaff.length+' active · +'+freeAgentCount+' open desks')
+        ?(agentStaff.length+' 在岗（'+aBusy+' 忙）· 还可加 +'+freeAgentCount+' 席')
+        :(agentStaff.length+' online ('+aBusy+' active) · +'+freeAgentCount+' open')
     }
 
     const catSlot=svgRoot.querySelector('#studio-cat-slot')

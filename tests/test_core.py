@@ -75,12 +75,13 @@ class TestAgentOfficeCore(unittest.TestCase):
             demo = True
             ssh = ""
             port = 18942
-        rt = OfficeRuntime(DummyArgs())
-        entry = rt.report_webhook({"id": "my_bot!@#", "title": "My Bot", "state": "busy", "task": "Running"})
-        self.assertEqual(entry["id"], "my_bot")
-        self.assertEqual(entry["state"], "busy")
-        with self.assertRaises(ValueError):
-            rt.report_webhook({"id": "!!!"})
+        with tempfile.TemporaryDirectory() as td:
+            rt = OfficeRuntime(DummyArgs(), root=Path(td))
+            entry = rt.report_webhook({"id": "my_bot!@#", "title": "My Bot", "state": "busy", "task": "Running"})
+            self.assertEqual(entry["id"], "my_bot")
+            self.assertEqual(entry["state"], "busy")
+            with self.assertRaises(ValueError):
+                rt.report_webhook({"id": "!!!"})
 
     def test_16gb_critical_ram_never_recommends_expansion(self):
         snap = {
@@ -180,6 +181,102 @@ class TestAgentOfficeCore(unittest.TestCase):
         self.assertEqual(len(kept), 1)
         self.assertEqual(len(kept[0]["hooks"]), 1)
         self.assertEqual(kept[0]["hooks"][0]["command"], "my_guard.sh")
+
+    def test_claude_hook_command_silent_and_utf8_safe(self):
+        import json as _json
+        import subprocess
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from agent_office.hooks import _hook_command
+
+        # 1) Offline port -> exit 0, empty stderr
+        cmd_off = _hook_command(port=19998)
+        res = subprocess.run(
+            cmd_off,
+            input='{"hook_event_name":"PreToolUse","tool_name":"Read","message":"中文路径测试"}'.encode("utf-8"),
+            shell=True,
+            capture_output=True,
+            timeout=5,
+        )
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(res.stderr.strip(), b"")
+
+        # 2) Live local server -> UTF-8 Chinese payload arrives intact (never corrupted by Windows GBK)
+        received = []
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a): pass
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                received.append(_json.loads(self.rfile.read(n).decode("utf-8")))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b'{"ok":true}')
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        port = srv.server_address[1]
+        th = threading.Thread(target=srv.handle_request, daemon=True)
+        th.start()
+        try:
+            cmd_on = _hook_command(port=port)
+            res2 = subprocess.run(
+                cmd_on,
+                input='{"hook_event_name":"Notification","message":"审批中文脚本测试"}'.encode("utf-8"),
+                shell=True,
+                capture_output=True,
+                timeout=5,
+            )
+            self.assertEqual(res2.returncode, 0)
+            th.join(timeout=2)
+            self.assertEqual(len(received), 1)
+            self.assertEqual(received[0]["message"], "审批中文脚本测试")
+        finally:
+            srv.server_close()
+
+    def test_advice_cache_isolated_per_language(self):
+        class DummyArgs:
+            demo = False
+            ssh = ""
+            port = 18942
+        with tempfile.TemporaryDirectory() as td:
+            rt = OfficeRuntime(DummyArgs(), root=Path(td))
+            rt.store.save({"ai_coo": {"provider": "rules"}})
+            rt.snapshot = {
+                "at": time.time(),
+                "route": "local",
+                "machine": {"os": "macOS", "unified": True, "cores": 10, "ram": 16.0, "chip": "Apple M4", "cpu": 10.0, "used": 8.0, "avail": 8.0, "gpu_safe": 10.8, "gpu_limit": 12.0, "pressure": 1},
+                "staff": [],
+            }
+            rt.trigger_advice(force=True, lang="en")
+            rt.trigger_advice(force=True, lang="zh")
+            deadline = time.time() + 3.0
+            while time.time() < deadline:
+                if rt.get_advice_state("en")["status"] == "ready" and rt.get_advice_state("zh")["status"] == "ready":
+                    break
+                time.sleep(0.05)
+            self.assertIn("Underutilized", rt.get_advice_state("en")["data"]["badge"])
+            self.assertIn("产能空转", rt.get_advice_state("zh")["data"]["badge"])
+
+    def test_collector_preserves_claude_hook_via_and_multi_ollama_isolation(self):
+        from agent_office.collector import collect_agents
+        now = time.time()
+        staff = collect_agents(
+            procs=[],
+            custom_agents=[],
+            webhook_agents={
+                "claude-abc": {
+                    "id": "claude-abc",
+                    "title": "Claude · app",
+                    "task": "Edit auth.ts",
+                    "kind": "task",
+                    "state": "waiting",
+                    "via": "Claude Hook",
+                    "ttl": 600,
+                    "at": now,
+                }
+            },
+        )
+        self.assertEqual(len(staff), 1)
+        self.assertEqual(staff[0]["via"], "Claude Hook")
+        self.assertEqual(staff[0]["state"], "waiting")
 
 
 if __name__ == "__main__":

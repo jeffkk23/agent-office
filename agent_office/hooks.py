@@ -6,6 +6,7 @@ waiting for human permission!
 """
 from __future__ import annotations
 
+import base64
 import json
 import os
 import shutil
@@ -83,15 +84,21 @@ def parse_claude_hook_event(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 def _hook_command(port: int) -> str:
     py = sys.executable or "python3"
-    # Use Python -I (isolated mode) so malicious files in the current workspace can NEVER shadow stdlib
-    code = (
-        f"import sys,urllib.request;"
-        f"d=sys.stdin.read().encode('utf-8');"
-        f"req=urllib.request.Request('http://127.0.0.1:{port}/api/hook/claude',data=d,headers={{'Content-Type':'application/json'}});"
-        f"urllib.request.build_opener(urllib.request.ProxyHandler({{}})).open(req,timeout=0.8)"
-        f" # {HOOK_MARKER}"
+    # Use Python -I (isolated mode) + silent try/except encoded as base64 so:
+    # 1) No workspace file can ever shadow stdlib
+    # 2) Zero shell quoting/escaping bugs across bash, zsh, and Windows cmd
+    # 3) Closing Agent Office NEVER causes hook errors or non-zero exit inside Claude Code
+    script = (
+        "import sys,urllib.request\n"
+        "try:\n"
+        " d=sys.stdin.buffer.read()\n"
+        f" req=urllib.request.Request('http://127.0.0.1:{port}/api/hook/claude',data=d,headers={{'Content-Type':'application/json'}})\n"
+        " urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req,timeout=0.45)\n"
+        "except Exception:\n"
+        " pass\n"
     )
-    return f'"{py}" -I -c "{code}"'
+    b64 = base64.b64encode(script.encode("utf-8")).decode("ascii")
+    return f'"{py}" -I -c "import base64;exec(base64.b64decode(\'{b64}\')) # {HOOK_MARKER}"'
 
 
 def _strip_marker_entries(arr: list) -> list:
