@@ -16,7 +16,7 @@ window.AGENT_OFFICE_DEMO = (() => {
           { id: 'lms:q38-next', title: '深度推理', safeTitle: '深度推理', detail: 'Qwen3-235B-A22B Q4 · LM Studio', engine: 'lmstudio', model_id: 'qwen3-235b', kind: 'model', state: 'busy', raw: 'generating', queue: 0, slots: 4, gb: 105, context: 65536 },
           { id: 'lms:gemma-31b', title: '长文精读', safeTitle: '长文精读', detail: 'Gemma 4 31B BF16 · LM Studio', engine: 'lmstudio', model_id: 'gemma-4-31b', kind: 'model', state: 'busy', raw: 'processingPrompt', queue: 0, slots: 4, gb: 32, context: 32768 },
           { id: 'lms:fast-35b', title: '快答专员', safeTitle: '快答专员', detail: 'Qwen3-32B Fast · LM Studio', engine: 'lmstudio', model_id: 'qwen3-32b', kind: 'model', state: 'loading', raw: 'queued', queue: 2, slots: 4, gb: 34, context: 32768 },
-          { id: 'lms:mini-8b', title: '轻量助手', safeTitle: '轻量助手', detail: 'Llama-3.3-8B · Ollama', engine: 'ollama', model_id: 'llama3.3:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 17, context: 16384 },
+          { id: 'lms:mini-8b', title: '轻量助手', safeTitle: '轻量助手', detail: 'Llama-3.1-8B · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 5.2, context: 16384 },
           { id: 'lms:nomic', title: '向量检索', safeTitle: '向量检索', detail: 'Nomic Embed v1.5 · Ollama', engine: 'ollama', model_id: 'nomic-embed', kind: 'model', state: 'busy', raw: 'embedding', queue: 0, slots: 0, gb: 0.3, context: 8192 },
           { id: 'sys-bot', title: '系统管家', safeTitle: '系统管家', detail: '整机健康与晚报巡检', kind: 'bot', state: 'idle', cpu: 0.6, mb: 140, pid: 2104, age: '6d 11h' },
           { id: 'claude-code', title: 'Claude Code', safeTitle: '代码助手', detail: '多仓库重构与自动化测试', kind: 'task', state: 'busy', cpu: 42.6, mb: 980, pid: 8821, age: '02:14:09' },
@@ -43,7 +43,7 @@ window.AGENT_OFFICE_DEMO = (() => {
           { id: 'lms:q38-next', title: 'Deep Reasoner', safeTitle: 'Deep Reasoner', detail: 'Qwen3-235B-A22B Q4 · LM Studio', engine: 'lmstudio', model_id: 'qwen3-235b', kind: 'model', state: 'busy', raw: 'generating', queue: 0, slots: 4, gb: 105, context: 65536 },
           { id: 'lms:gemma-31b', title: 'Long Reader', safeTitle: 'Long Reader', detail: 'Gemma 4 31B BF16 · LM Studio', engine: 'lmstudio', model_id: 'gemma-4-31b', kind: 'model', state: 'busy', raw: 'processingPrompt', queue: 0, slots: 4, gb: 32, context: 32768 },
           { id: 'lms:fast-35b', title: 'Fast Router', safeTitle: 'Fast Router', detail: 'Qwen3-32B Fast · LM Studio', engine: 'lmstudio', model_id: 'qwen3-32b', kind: 'model', state: 'loading', raw: 'queued', queue: 2, slots: 4, gb: 34, context: 32768 },
-          { id: 'lms:mini-8b', title: 'Lite Helper', safeTitle: 'Lite Helper', detail: 'Llama-3.3-8B · Ollama', engine: 'ollama', model_id: 'llama3.3:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 17, context: 16384 },
+          { id: 'lms:mini-8b', title: 'Lite Helper', safeTitle: 'Lite Helper', detail: 'Llama-3.1-8B · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 5.2, context: 16384 },
           { id: 'lms:nomic', title: 'Embeddings', safeTitle: 'Embeddings', detail: 'Nomic Embed v1.5 · Ollama', engine: 'ollama', model_id: 'nomic-embed', kind: 'model', state: 'busy', raw: 'embedding', queue: 0, slots: 0, gb: 0.3, context: 8192 },
           { id: 'sys-bot', title: 'Ops Steward', safeTitle: 'Ops Steward', detail: 'Daily health digest & uptime guard', kind: 'bot', state: 'idle', cpu: 0.6, mb: 140, pid: 2104, age: '6d 11h' },
           { id: 'claude-code', title: 'Claude Code', safeTitle: 'Code Agent', detail: 'Multi-repo refactor & automated QA', kind: 'task', state: 'busy', cpu: 42.6, mb: 980, pid: 8821, age: '02:14:09' },
@@ -71,7 +71,7 @@ window.AGENT_OFFICE_DEMO = (() => {
         },
         staff: [
           { id: 'ollama:qwen2.5:14b', title: '主力推理', safeTitle: '主力推理', detail: 'qwen2.5:14b-q4 · Ollama', engine: 'ollama', model_id: 'qwen2.5:14b', kind: 'model', state: 'busy', raw: 'generating', queue: 1, slots: 2, gb: 8.9, context: 16384 },
-          { id: 'ollama:llama3.2:8b', title: '闲置大胃王', safeTitle: '备用模型', detail: 'llama3.2:8b (已闲置 28 分钟) · Ollama', engine: 'ollama', model_id: 'llama3.2:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 4.9, context: 8192, staleSec: 1680 },
+          { id: 'ollama:llama3.1:8b', title: '闲置大胃王', safeTitle: '备用模型', detail: 'llama3.1:8b (已闲置 28 分钟) · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 4.9, context: 8192, staleSec: 1680 },
           { id: 'claude-code', title: 'Claude Code', safeTitle: '代码助手', detail: '前端重构中', kind: 'task', state: 'busy', cpu: 38.5, mb: 740, pid: 4120, age: '00:54:12' },
           { id: 'rag-bot', title: '笔记助手', safeTitle: '笔记助手', detail: '本地知识检索', kind: 'bot', state: 'idle', cpu: 0.4, mb: 210, pid: 4291, age: '03:12:00' },
         ],
@@ -88,7 +88,7 @@ window.AGENT_OFFICE_DEMO = (() => {
         },
         staff: [
           { id: 'ollama:qwen2.5:14b', title: 'Main LLM', safeTitle: 'Main LLM', detail: 'qwen2.5:14b-q4 · Ollama', engine: 'ollama', model_id: 'qwen2.5:14b', kind: 'model', state: 'busy', raw: 'generating', queue: 1, slots: 2, gb: 8.9, context: 16384 },
-          { id: 'ollama:llama3.2:8b', title: 'Idle Hog', safeTitle: 'Spare LLM', detail: 'llama3.2:8b (idle 28m) · Ollama', engine: 'ollama', model_id: 'llama3.2:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 4.9, context: 8192, staleSec: 1680 },
+          { id: 'ollama:llama3.1:8b', title: 'Idle Hog', safeTitle: 'Spare LLM', detail: 'llama3.1:8b (idle 28m) · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 2, gb: 4.9, context: 8192, staleSec: 1680 },
           { id: 'claude-code', title: 'Claude Code', safeTitle: 'Code Agent', detail: 'Refactoring React app', kind: 'task', state: 'busy', cpu: 38.5, mb: 740, pid: 4120, age: '00:54:12' },
           { id: 'rag-bot', title: 'Notes Bot', safeTitle: 'Notes Bot', detail: 'Local markdown search', kind: 'bot', state: 'idle', cpu: 0.4, mb: 210, pid: 4291, age: '03:12:00' },
         ],
@@ -108,7 +108,7 @@ window.AGENT_OFFICE_DEMO = (() => {
         },
         staff: [
           { id: 'ollama:qwen3:32b', title: '主力推理', safeTitle: '主力推理', detail: 'qwen3:32b-q4 · Ollama', engine: 'ollama', model_id: 'qwen3:32b', kind: 'model', state: 'busy', raw: 'generating', queue: 0, slots: 2, gb: 19.8, context: 32768 },
-          { id: 'ollama:llama3.3:8b', title: '快答路由', safeTitle: '快答路由', detail: 'llama3.3:8b · Ollama', engine: 'ollama', model_id: 'llama3.3:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 4, gb: 4.9, context: 16384 },
+          { id: 'ollama:llama3.1:8b', title: '快答路由', safeTitle: '快答路由', detail: 'llama3.1:8b · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 4, gb: 4.9, context: 16384 },
           { id: 'ollama:nomic', title: '向量引擎', safeTitle: '向量引擎', detail: 'nomic-embed-text · Ollama', engine: 'ollama', model_id: 'nomic-embed-text', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 0, gb: 0.3, context: 8192 },
           { id: 'claude-code', title: 'Claude Code', safeTitle: '编码助手', detail: '全栈接口联调', kind: 'task', state: 'busy', cpu: 26.4, mb: 820, pid: 3310, age: '01:10:22' },
           { id: 'codex', title: 'Codex CLI', safeTitle: '测试专员', detail: '待命中', kind: 'task', state: 'idle', cpu: 0.3, mb: 210, pid: 3421, age: '02:05:11' },
@@ -128,7 +128,7 @@ window.AGENT_OFFICE_DEMO = (() => {
         },
         staff: [
           { id: 'ollama:qwen3:32b', title: 'Main 32B', safeTitle: 'Main 32B', detail: 'qwen3:32b-q4 · Ollama', engine: 'ollama', model_id: 'qwen3:32b', kind: 'model', state: 'busy', raw: 'generating', queue: 0, slots: 2, gb: 19.8, context: 32768 },
-          { id: 'ollama:llama3.3:8b', title: 'Fast 8B', safeTitle: 'Fast 8B', detail: 'llama3.3:8b · Ollama', engine: 'ollama', model_id: 'llama3.3:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 4, gb: 4.9, context: 16384 },
+          { id: 'ollama:llama3.1:8b', title: 'Fast 8B', safeTitle: 'Fast 8B', detail: 'llama3.1:8b · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 4, gb: 4.9, context: 16384 },
           { id: 'ollama:nomic', title: 'Embeddings', safeTitle: 'Embeddings', detail: 'nomic-embed-text · Ollama', engine: 'ollama', model_id: 'nomic-embed-text', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 0, gb: 0.3, context: 8192 },
           { id: 'claude-code', title: 'Claude Code', safeTitle: 'Code Agent', detail: 'Shipping API endpoints', kind: 'task', state: 'busy', cpu: 26.4, mb: 820, pid: 3310, age: '01:10:22' },
           { id: 'codex', title: 'Codex CLI', safeTitle: 'QA Agent', detail: 'Standing by', kind: 'task', state: 'idle', cpu: 0.3, mb: 210, pid: 3421, age: '02:05:11' },
@@ -224,7 +224,7 @@ window.AGENT_OFFICE_DEMO = (() => {
 
     // Gentle live animation: periodically summon or rest 1 worker so the studio feels alive
     if (tickCount > 1 && tickCount % 4 === 0) {
-      const candidates = raw.staff.filter(o => o.id !== 'ollama:llama3.2:8b');
+      const candidates = raw.staff.filter(o => o.id !== 'ollama:llama3.1:8b');
       const pick = candidates[tickCount % candidates.length];
       if (pick) {
         const cur = stateMap.get(pick.id) || pick.state;

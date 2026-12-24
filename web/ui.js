@@ -50,7 +50,7 @@ const I18N={
 
 const PHYSICS_MODELS=[
   {id:'qwen3-4b',name:'Qwen3 4B',params:4.0,active:4.0,layers:36,kvHeads:8,headDim:128},
-  {id:'llama3.3-8b',name:'Llama 3.3 / 3.1 8B',params:8.0,active:8.0,layers:32,kvHeads:8,headDim:128},
+  {id:'llama3.1-8b',name:'Llama 3.1 8B',params:8.0,active:8.0,layers:32,kvHeads:8,headDim:128},
   {id:'qwen3-8b',name:'Qwen3 8B',params:8.2,active:8.2,layers:36,kvHeads:8,headDim:128},
   {id:'deepseek-r1-14b',name:'DeepSeek-R1 14B',params:14.8,active:14.8,layers:48,kvHeads:8,headDim:128},
   {id:'gemma4-31b',name:'Gemma 4 31B (Hybrid SWA)',params:31.0,active:31.0,layers:62,globalLayers:12,swaLayers:50,swaWin:1024,kvHeads:16,headDim:128},

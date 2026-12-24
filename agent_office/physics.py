@@ -12,7 +12,7 @@ from typing import Any, Dict, List
 
 MODEL_CATALOG: List[Dict[str, Any]] = [
     {"id": "qwen3-4b", "name": "Qwen3 4B", "params_b": 4.0, "active_b": 4.0, "layers": 36, "kv_heads": 8, "head_dim": 128, "tier": "compact"},
-    {"id": "llama3.3-8b", "name": "Llama 3.3 / 3.1 8B", "params_b": 8.0, "active_b": 8.0, "layers": 32, "kv_heads": 8, "head_dim": 128, "tier": "laptop"},
+    {"id": "llama3.1-8b", "name": "Llama 3.1 8B", "params_b": 8.0, "active_b": 8.0, "layers": 32, "kv_heads": 8, "head_dim": 128, "tier": "laptop"},
     {"id": "qwen3-8b", "name": "Qwen3 8B", "params_b": 8.2, "active_b": 8.2, "layers": 36, "kv_heads": 8, "head_dim": 128, "tier": "laptop"},
     {"id": "deepseek-r1-14b", "name": "DeepSeek-R1 14B", "params_b": 14.8, "active_b": 14.8, "layers": 48, "kv_heads": 8, "head_dim": 128, "tier": "laptop"},
     # Gemma 4 31B hybrid attention: 50 sliding-window layers (window=1024) + 12 global full-context layers
