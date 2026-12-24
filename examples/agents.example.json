@@ -1,0 +1,20 @@
+{
+  "agents": [
+    {
+      "id": "research-bot",
+      "title": "Research Bot",
+      "detail": "Daily arXiv & Hacker News digest script",
+      "kind": "bot",
+      "match": "research_digest\\.py",
+      "busy_cpu": 3.0
+    },
+    {
+      "id": "rag-indexer",
+      "title": "RAG Indexer",
+      "detail": "Incremental markdown vector sync",
+      "kind": "task",
+      "match": "rag_sync\\.py",
+      "busy_cpu": 5.0
+    }
+  ]
+}

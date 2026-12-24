@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agent Office — Visual Command Center & AI COO</title>
+<meta name="description" content="Turn your local LLMs, Claude Code, Codex, OpenClaw and background scripts into a live visual AI office with real-time memory guard and an AI COO.">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="stylesheet" href="./office.css?v=1">
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo"><img src="./favicon.svg" width="38" height="38" alt="Agent Office"></div>
+      <div>
+        <div class="title-line">
+          <h1 id="officeTitle">Agent Office</h1>
+          <span class="ver-tag" id="modeBadge">LIVE</span>
+        </div>
+        <div class="sub" id="spec">Detecting local hardware & AI workers…</div>
+      </div>
+    </div>
+    <div class="push"></div>
+    <div class="header-right">
+      <div class="sync">
+        <span id="online">Connecting</span>
+        <span id="time"></span>
+      </div>
+      <button class="pill-btn" id="shareBtn" type="button" title="Export a clean privacy-safe share card">📷 <span data-i18n="shareBtn">Share Card</span></button>
+      <button class="pill-btn" id="connectBtn" type="button" title="Connect custom scripts or webhook agents">＋ <span data-i18n="connectBtn">Add Agent</span></button>
+      <button class="pill-btn lang-btn" id="langBtn" type="button" title="Switch Chinese / English">中文</button>
+      <button class="icon" id="refresh" aria-label="Refresh" title="Refresh now">
+        <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></svg>
+      </button>
+      <button class="icon" id="help" aria-label="Methodology" title="Metrics & Memory Guard guide">?</button>
+    </div>
+  </header>
+
+  <!-- Interactive Demo Bar (shown in static GitHub Pages / --demo mode) -->
+  <section class="demo-bar" id="demoBar" hidden>
+    <div class="demo-left">
+      <span class="demo-pill">INTERACTIVE DEMO</span>
+      <span class="demo-label" id="demoLabel">Try 4 real hardware setups:</span>
+      <div class="demo-presets" id="demoPresets">
+        <button data-preset="studio512" class="on">🚀 512GB Mac Studio</button>
+        <button data-preset="mac16">⚠️ 16GB MacBook (OOM Guard)</button>
+        <button data-preset="mini64">💻 64GB Mac Mini</button>
+        <button data-preset="gpu4090">🎮 RTX 4090 (24GB)</button>
+      </div>
+    </div>
+    <div class="demo-right">
+      <button class="demo-act" id="burstBtn" type="button">⚡ <span data-i18n="burstBtn">Simulate Workload</span></button>
+      <a class="demo-gh" href="https://github.com/jeffkk23/agent-office" target="_blank" rel="noopener">★ GitHub</a>
+    </div>
+  </section>
+
+  <!-- Memory Guard Alert Banner (only shown when RAM/VRAM is tight) -->
+  <section class="mem-alert" id="memAlert" hidden>
+    <div class="mem-alert-icon">🧯</div>
+    <div class="mem-alert-body">
+      <strong id="memAlertTitle">Memory Guard Active</strong>
+      <p id="memAlertText"></p>
+    </div>
+    <button class="mem-alert-btn" id="memAlertBtn" type="button" data-open="memoryGuard">View Fix ›</button>
+  </section>
+
+  <div id="notice" role="status" hidden></div>
+
+  <!-- Top 4 KPI Overview Strip -->
+  <section class="overview" id="overview" aria-label="Overview">
+    <button class="kpi kpi-status" id="kpi-busy" data-filter="busy">
+      <div class="kpi-top"><span class="kpi-label" data-i18n="kpiBusy">Active Now</span><span class="kpi-pill" id="kpi-busy-pill">Idle</span></div>
+      <div class="kpi-val" id="kpi-busy-val">—</div>
+      <div class="kpi-sub" id="kpi-busy-sub">Checking workers…</div>
+    </button>
+    <button class="kpi" id="kpi-models" data-open="capacity">
+      <div class="kpi-top"><span class="kpi-label" data-i18n="kpiModels">Local LLM Desks</span><span class="kpi-badge-ok" id="kpi-models-free">Checking</span></div>
+      <div class="kpi-val" id="kpi-models-val">—</div>
+      <div class="kpi-sub" id="kpi-models-sub">Safe VRAM / Unified Memory budget</div>
+    </button>
+    <button class="kpi" id="kpi-agents" data-open="capacity">
+      <div class="kpi-top"><span class="kpi-label" data-i18n="kpiAgents">AI Agent Desks</span><span class="kpi-badge-ok" id="kpi-agents-free">Checking</span></div>
+      <div class="kpi-val" id="kpi-agents-val">—</div>
+      <div class="kpi-sub" id="kpi-agents-sub">Based on real RAM & spare CPU</div>
+    </button>
+    <button class="kpi kpi-pulse" id="kpi-hw" data-open="process">
+      <div class="kpi-top"><span class="kpi-label" data-i18n="kpiHw">System Load</span><span class="kpi-sub-inline" id="kpi-route">Local</span></div>
+      <div class="kpi-hw-row" id="kpi-hw-row">
+        <div><span>CPU</span><strong>—</strong></div>
+        <div><span>GPU</span><strong>—</strong></div>
+        <div><span data-i18n="ramShort">RAM</span><strong>—</strong></div>
+      </div>
+      <div class="kpi-sub" id="kpi-hw-sub">Click for top processes ›</div>
+    </button>
+  </section>
+
+  <section class="layout">
+    <div class="left">
+      <section class="panel floor">
+        <div class="bar">
+          <nav id="filters" aria-label="Filters"></nav>
+          <div class="push"></div>
+          <button id="privacyToggle" class="ctrl-btn" type="button" aria-pressed="false" title="Anonymize private project names for screenshots">🔒 <span data-i18n="privacyBtn">Safe Names</span></button>
+          <button id="seating" class="ctrl-btn" type="button" aria-pressed="false">Lounge on Idle</button>
+          <button id="motion" class="ctrl-btn" type="button" aria-pressed="false">Ⅱ Pause</button>
+          <div id="modes" role="tablist">
+            <button data-mode="room" class="on" data-i18n="modeRoom">Studio</button>
+            <button data-mode="list" data-i18n="modeList">List</button>
+          </div>
+        </div>
+        <div id="office">
+          <div id="people"><div class="empty">Waking up Agent Office…</div></div>
+        </div>
+        <div class="guide">
+          <span><i class="dot-idle"></i><b data-i18n="gIdle">Top Lounge = Idle</b></span>
+          <span><i class="dot-load"></i><b data-i18n="gLoad">Blue = Loading / Queued</b></span>
+          <span><i class="dot-busy"></i><b data-i18n="gBusy">Orange = Working</b></span>
+          <span><i class="dot-empty"></i><b data-i18n="gEmpty">Dashed = Available Capacity</b></span>
+          <span class="push"></span>
+          <button class="link" id="guide" data-i18n="howToRead">How it works ›</button>
+        </div>
+      </section>
+
+      <!-- AI COO Resource Advisor (Local LLM / Custom OpenAI-compatible API / Custom Prompt) -->
+      <section class="panel coo-panel" id="cooPanel" aria-live="polite">
+        <div class="coo-head">
+          <div class="coo-title-wrap">
+            <span class="coo-pill" id="coo-badge">AI COO</span>
+            <h2 id="coo-summary">Evaluating compute saturation, memory headroom & optimal model lineup…</h2>
+          </div>
+          <div class="coo-actions">
+            <span class="coo-meta" id="coo-meta">Ready</span>
+            <button class="ctrl-btn coo-btn" id="cooConfigBtn" type="button">⚙️ <span data-i18n="cooConfig">API & Prompt</span></button>
+            <button class="ctrl-btn coo-btn" id="cooRefresh" type="button">↻ <span data-i18n="cooRefresh">Re-audit</span></button>
+          </div>
+        </div>
+        <div class="coo-grid" id="coo-points"></div>
+      </section>
+
+      <!-- Bottom Strip: Active Engines + Quick Links -->
+      <section class="panel strip" id="bottomStrip">
+        <div id="jobs"></div>
+        <div class="infra-bar" id="infra">Read-only local sampler · Zero cloud telemetry</div>
+      </section>
+    </div>
+
+    <aside>
+      <!-- Card 1: On Duty & Live Activity -->
+      <section class="panel watch">
+        <div id="pulse" aria-live="polite">
+          <div class="watchHead">
+            <div><small data-i18n="onDuty">ON DUTY</small><h2>Loading…</h2></div>
+          </div>
+        </div>
+        <div class="journal">
+          <div class="row">
+            <h2 data-i18n="recentAct">Recent Activity</h2>
+            <button class="link" id="records" data-i18n="allLink">All ›</button>
+          </div>
+          <div id="recent"></div>
+        </div>
+      </section>
+
+      <!-- Card 2: Capacity & Memory Guard Ledger -->
+      <section class="panel side" id="capacity">
+        <div class="row">
+          <h2 data-i18n="capTitle">Capacity & Empty Desks</h2>
+          <button class="link" id="explain" data-i18n="howCalc">Formula ›</button>
+        </div>
+
+        <div class="cap-block">
+          <div class="cap-head">
+            <span id="cap-gpu-label">① Addable Local Models (VRAM)</span>
+            <strong id="cap-gpu-pct">—</strong>
+          </div>
+          <div id="cap-gpu-bar"></div>
+          <div class="cap-conclusion" id="cap-model-est">Sampling…</div>
+          <div class="cap-slots" id="slots"></div>
+        </div>
+
+        <div class="sep"></div>
+
+        <div class="cap-block">
+          <div class="row">
+            <label for="preset" style="white-space:nowrap" data-i18n="addAgentsLabel">② Addable Agents</label>
+            <select id="preset">
+              <option value="0">Light Bot (0.25c / 0.5G)</option>
+              <option value="1" selected>Standard Agent (1c / 2G)</option>
+              <option value="2">Heavy Pipeline (4c / 8G)</option>
+            </select>
+          </div>
+          <div id="estimate"></div>
+        </div>
+      </section>
+
+      <!-- Card 3: Hardware & Engines -->
+      <section class="panel side" id="hwPanel">
+        <div class="row">
+          <h2 data-i18n="hwTitle">Hardware & Guard</h2>
+          <button class="link" id="memGuardLink" data-open="memoryGuard" data-i18n="memPlanLink">RAM Plan ›</button>
+        </div>
+        <div id="meters">Sampling…</div>
+        <div class="sep-sm"></div>
+        <div id="trafficBody"></div>
+      </section>
+    </aside>
+  </section>
+
+  <footer>
+    <span data-i18n="footer1">Click any character or dashed desk for details</span>
+    <i>·</i>
+    <span data-i18n="footer2">100% local read-only telemetry</span>
+    <i>·</i>
+    <a href="https://github.com/jeffkk23/agent-office" target="_blank" rel="noopener">Agent Office (MIT Open Source)</a>
+  </footer>
+</main>
+
+<dialog id="dialog">
+  <button class="icon close" aria-label="Close">×</button>
+  <article></article>
+</dialog>
+
+<script src="./demo.js?v=1"></script>
+<script src="./art.js?v=1"></script>
+<script src="./ui.js?v=1"></script>
+</body>
+</html>

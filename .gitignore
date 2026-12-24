@@ -1,0 +1,18 @@
+# Local secrets, API keys & personal agent rosters (NEVER commit)
+config.local.json
+agents.json
+*.local.json
+*.local.yaml
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+
+# Python / OS artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db
+*.log
