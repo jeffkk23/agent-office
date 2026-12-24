@@ -121,8 +121,8 @@ def build_rule_advice(snapshot: Dict[str, Any], lang: str = "zh") -> Dict[str, A
             if top_hog.get("engine") == "ollama"
             else f"lms unload {top_hog.get('model_id')}"
         )
-        unload_hint_zh = f"检测到闲置大胃王 {top_hog['title']} ({top_hog.get('gb')}G)，可立刻运行 `{cmd}` 释放显存。"
-        unload_hint_en = f"Idle heavy model {top_hog['title']} ({top_hog.get('gb')}G) detected — run `{cmd}` to reclaim VRAM."
+        unload_hint_zh = f"检测到闲置大胃王 {top_hog['title']} ({top_hog.get('gb')}G)，可立刻运行 {cmd} 释放显存。"
+        unload_hint_en = f"Idle heavy model {top_hog['title']} ({top_hog.get('gb')}G) detected — run {cmd} to reclaim VRAM."
 
     if lang == "en":
         if tight:

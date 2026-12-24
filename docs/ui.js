@@ -21,7 +21,7 @@ let officeConfig={
 
 const I18N={
   zh:{
-    labBtn:'显存沙盘',shareBtn:'分享卡片',connectBtn:'接入员工',burstBtn:'模拟任务高峰',soundOff:'键盘声效',soundOn:'键盘声开',
+    labBtn:'显存沙盘',shareBtn:'分享卡片',connectBtn:'接入员工',approvalBtn:'审批举红牌',burstBtn:'模拟高峰',soundOff:'键盘声效',soundOn:'键盘声开',
     kpiBusy:'此刻忙碌',kpiModels:'AI 模型工位',kpiAgents:'AI 员工工位',kpiHw:'整机负载',ramShort:'内存',
     privacyBtn:'脱敏模式',modeRoom:'工作室',modeList:'清单',
     gIdle:'上方休闲区 = 待命',gLoad:'蓝灯 = 加载/排队',gBusy:'橙灯 = 正在作业',gEmpty:'虚线 = 可扩容空位',
@@ -29,12 +29,12 @@ const I18N={
     onDuty:'此刻值班',recentAct:'最近动态',allLink:'全部 ›',
     capTitle:'扩容与空工位',howCalc:'怎么算 ›',addAgentsLabel:'② 可新增员工',
     hwTitle:'硬件与内存守护',memPlanLink:'内存配比 ›',
-    footer1:'点击人物或虚线空位查看详情 · 按 Ctrl+K 唤出命令面板',footer2:'100% 本地只读采样 · 零云端上报',
-    demoLabel:'切换 4 套真实硬件场景体验：',
+    footer1:'点击人物或虚线空位查看详情 · 按 Ctrl+K 唤出命令面板',footer2:'100% 纯本地运行 · 零数据上报',
+    demoLabel:'切换 4 套模拟硬件场景：',
     presets:['轻量机器人 (0.25核/0.5G)','常规 Agent (1核/2G)','重度批处理 (4核/8G)'],
   },
   en:{
-    labBtn:'VRAM Lab',shareBtn:'Share Card',connectBtn:'Add Agent',burstBtn:'Simulate Burst',soundOff:'Sound',soundOn:'Keystrokes On',
+    labBtn:'VRAM Lab',shareBtn:'Share Card',connectBtn:'Add Agent',approvalBtn:'Approval Flag',burstBtn:'Simulate Burst',soundOff:'Sound',soundOn:'Keystrokes On',
     kpiBusy:'Active Now',kpiModels:'Local LLM Desks',kpiAgents:'AI Agent Desks',kpiHw:'System Load',ramShort:'RAM',
     privacyBtn:'Safe Names',modeRoom:'Studio',modeList:'List',
     gIdle:'Top Lounge = Idle',gLoad:'Blue = Loading / Queued',gBusy:'Orange = Working',gEmpty:'Dashed = Open Capacity',
@@ -42,8 +42,8 @@ const I18N={
     onDuty:'ON DUTY',recentAct:'Recent Activity',allLink:'All ›',
     capTitle:'Capacity & Empty Desks',howCalc:'Formula ›',addAgentsLabel:'② Addable Agents',
     hwTitle:'Hardware & Guard',memPlanLink:'RAM Plan ›',
-    footer1:'Click any worker or dashed desk · Press Ctrl+K / ⌘K for Command Palette',footer2:'100% local read-only telemetry',
-    demoLabel:'Try 4 real hardware setups:',
+    footer1:'Click any worker or dashed desk · Press Ctrl+K / ⌘K for Command Palette',footer2:'100% local · no analytics or phone-home',
+    demoLabel:'Try 4 simulated setups:',
     presets:['Light Bot (0.25c / 0.5G)','Standard Agent (1c / 2G)','Heavy Pipeline (4c / 8G)'],
   },
 }
@@ -234,7 +234,7 @@ function buildLocalAdvice(cap,presetKey){
           ?('真实内存已占 '+cap.ramPct+'%、显存已用 '+cap.gpuPct+'%，继续加载模型或开 Agent 极易卡顿掉速！')
           :('内存压力正常（真实可用 '+Math.round(cap.ramAvail)+' GiB），当前配置无爆内存风险。'),
         points:[
-          {title:'内存压力与防爆诊断',text:'真实已用 '+cap.ramUsed+'/'+m.ram+' GiB（可用 '+cap.ramAvail+' GiB），GPU 锁显存 '+cap.gpuUsed+'/'+cap.gpuSafe+' GiB。'+(hog?'揪出闲置大胃王「'+displayName(hog)+'」('+hog.gb+'G)，建议立刻执行 `'+unloadCmd+'` 腾出空间！':'暂无长时间闲置的僵尸大模型。')},
+          {title:'内存压力与防爆诊断',text:'真实已用 '+cap.ramUsed+'/'+m.ram+' GiB（可用 '+cap.ramAvail+' GiB），GPU 锁显存 '+cap.gpuUsed+'/'+cap.gpuSafe+' GiB。'+(hog?'揪出闲置大胃王「'+displayName(hog)+'」('+hog.gb+'G)，建议立刻执行 '+unloadCmd+' 腾出空间！':'暂无长时间闲置的僵尸大模型。')},
           {title:'基于你当前内存的最优配比',text:t.recZh},
           {title:'防 OOM 实操处方',text:cap.tight?'① 先卸掉闲置备用模型；② 主力模型切 Q4_K_M / MLX 4-bit 并把上下文从 32k 降到 8k–16k；③ 关闭冗余并发通道，立刻省出 30%–50% 显存。':'当前还有 '+cap.gpuAvail+' GiB 安全显存余量，可平稳再加 +'+cap.smallCap+' 个 '+t.smallLabel+' 模型。'},
         ],
@@ -272,7 +272,7 @@ function buildLocalAdvice(cap,presetKey){
         ?('Real RAM at '+cap.ramPct+'% & GPU budget at '+cap.gpuPct+'% — unload idle models before launching more agents.')
         :('Memory pressure is healthy ('+Math.round(cap.ramAvail)+' GiB available) with zero swap risk.'),
       points:[
-        {title:'Memory Pressure Diagnosis',text:'Real RAM '+cap.ramUsed+'/'+m.ram+' GiB (avail '+cap.ramAvail+' GiB); GPU wired '+cap.gpuUsed+'/'+cap.gpuSafe+' GiB. '+(hog?'Found idle heavy model "'+displayName(hog)+'" ('+hog.gb+'G) — run `'+unloadCmd+'` right away!':'No stale memory-hogging models detected.')},
+        {title:'Memory Pressure Diagnosis',text:'Real RAM '+cap.ramUsed+'/'+m.ram+' GiB (avail '+cap.ramAvail+' GiB); GPU wired '+cap.gpuUsed+'/'+cap.gpuSafe+' GiB. '+(hog?'Found idle heavy model "'+displayName(hog)+'" ('+hog.gb+'G) — run '+unloadCmd+' right away!':'No stale memory-hogging models detected.')},
         {title:'Optimal Plan for This RAM',text:t.recEn},
         {title:'Immediate Anti-OOM Steps',text:cap.tight?'1) Unload idle standby models; 2) Switch to Q4_K_M / MLX 4-bit & cap context to 8k–16k; 3) Reduce parallel slots to reclaim 30–50% VRAM instantly.':'Spare VRAM ('+cap.gpuAvail+' GiB) safely fits +'+cap.smallCap+'× '+t.smallLabel+' models.'},
       ],
@@ -981,9 +981,8 @@ async function detail(key){
   }else if(key==='connect'){
     $('#testWaitBtn').onclick=async()=>{
       if(demoMode){
-        const target=data.staff.find(o=>o.id==='claude-code')||data.staff.find(o=>o.kind!=='model')
-        if(target){target.state='waiting';target.detail=zh()?'卡在权限弹窗，等你点击允许执行 Bash':'Waiting for your permission to run Bash'}
-        $('#dialog').close();activity(data);render()
+        window.AGENT_OFFICE_DEMO.triggerApproval(window.currentLang)
+        $('#dialog').close();poll()
       }else{
         await fetch('/api/hook/claude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hook_event_name:'Notification',notification_type:'permission_prompt',session_id:'demo',cwd:'/workspace/app',message:'Approve Bash command'})})
         $('#dialog').close();poll()
@@ -1093,6 +1092,7 @@ document.addEventListener('click',e=>{
   }else if(b.id==='shareBtn')detail('share')
   else if(b.id==='connectBtn')detail('connect')
   else if(b.id==='cooConfigBtn')detail('cooConfig')
+  else if(b.id==='approvalBtn'){window.AGENT_OFFICE_DEMO.triggerApproval(window.currentLang);poll()}
   else if(b.id==='burstBtn'){window.AGENT_OFFICE_DEMO.triggerBurst();poll()}
   else if(b.id==='records'||b.id==='guide'||b.id==='help'||b.id==='process')detail(b.id)
   else if(b.id==='explain')detail('capacity')

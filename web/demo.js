@@ -110,7 +110,7 @@ window.AGENT_OFFICE_DEMO = (() => {
           { id: 'ollama:qwen3:32b', title: '主力推理', safeTitle: '主力推理', detail: 'qwen3:32b-q4 · Ollama', engine: 'ollama', model_id: 'qwen3:32b', kind: 'model', state: 'busy', raw: 'generating', queue: 0, slots: 2, gb: 19.8, context: 32768 },
           { id: 'ollama:llama3.1:8b', title: '快答路由', safeTitle: '快答路由', detail: 'llama3.1:8b · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 4, gb: 4.9, context: 16384 },
           { id: 'ollama:nomic', title: '向量引擎', safeTitle: '向量引擎', detail: 'nomic-embed-text · Ollama', engine: 'ollama', model_id: 'nomic-embed-text', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 0, gb: 0.3, context: 8192 },
-          { id: 'claude-code', title: 'Claude Code', safeTitle: '编码助手', detail: '全栈接口联调', kind: 'task', state: 'busy', cpu: 26.4, mb: 820, pid: 3310, age: '01:10:22' },
+          { id: 'claude-code', title: 'Claude Code', safeTitle: '编码助手', detail: '等待点击允许执行 Bash (pytest)', kind: 'task', state: 'waiting', cpu: 2.4, mb: 820, pid: 3310, age: '01:10:22' },
           { id: 'codex', title: 'Codex CLI', safeTitle: '测试专员', detail: '待命中', kind: 'task', state: 'idle', cpu: 0.3, mb: 210, pid: 3421, age: '02:05:11' },
           { id: 'openclaw', title: 'OpenClaw', safeTitle: '消息管家', detail: '监听 Telegram / 飞书指令', kind: 'bot', state: 'idle', cpu: 0.9, mb: 340, pid: 1890, age: '2d 04h' },
           { id: 'digest-bot', title: '日报抓取', safeTitle: '情报汇总', detail: 'HN & GitHub 趋势定时摘要', kind: 'bot', state: 'busy', cpu: 14.2, mb: 260, pid: 5102, age: '00:04:18' },
@@ -130,7 +130,7 @@ window.AGENT_OFFICE_DEMO = (() => {
           { id: 'ollama:qwen3:32b', title: 'Main 32B', safeTitle: 'Main 32B', detail: 'qwen3:32b-q4 · Ollama', engine: 'ollama', model_id: 'qwen3:32b', kind: 'model', state: 'busy', raw: 'generating', queue: 0, slots: 2, gb: 19.8, context: 32768 },
           { id: 'ollama:llama3.1:8b', title: 'Fast 8B', safeTitle: 'Fast 8B', detail: 'llama3.1:8b · Ollama', engine: 'ollama', model_id: 'llama3.1:8b', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 4, gb: 4.9, context: 16384 },
           { id: 'ollama:nomic', title: 'Embeddings', safeTitle: 'Embeddings', detail: 'nomic-embed-text · Ollama', engine: 'ollama', model_id: 'nomic-embed-text', kind: 'model', state: 'idle', raw: 'idle', queue: 0, slots: 0, gb: 0.3, context: 8192 },
-          { id: 'claude-code', title: 'Claude Code', safeTitle: 'Code Agent', detail: 'Shipping API endpoints', kind: 'task', state: 'busy', cpu: 26.4, mb: 820, pid: 3310, age: '01:10:22' },
+          { id: 'claude-code', title: 'Claude Code', safeTitle: 'Code Agent', detail: 'Waiting for permission to run Bash (pytest)', kind: 'task', state: 'waiting', cpu: 2.4, mb: 820, pid: 3310, age: '01:10:22' },
           { id: 'codex', title: 'Codex CLI', safeTitle: 'QA Agent', detail: 'Standing by', kind: 'task', state: 'idle', cpu: 0.3, mb: 210, pid: 3421, age: '02:05:11' },
           { id: 'openclaw', title: 'OpenClaw', safeTitle: 'Chat Steward', detail: 'Watching Telegram / Slack', kind: 'bot', state: 'idle', cpu: 0.9, mb: 340, pid: 1890, age: '2d 04h' },
           { id: 'digest-bot', title: 'HN Digest', safeTitle: 'Briefing Bot', detail: 'Summarizing daily AI launches', kind: 'bot', state: 'busy', cpu: 14.2, mb: 260, pid: 5102, age: '00:04:18' },
@@ -183,12 +183,14 @@ window.AGENT_OFFICE_DEMO = (() => {
 
   let currentKey = 'studio512';
   let stateMap = new Map();
+  let detailMap = new Map();
   let tickCount = 0;
 
   function setPreset(key) {
     if (PRESETS[key]) {
       currentKey = key;
       stateMap.clear();
+      detailMap.clear();
       tickCount = 0;
     }
   }
@@ -198,6 +200,24 @@ window.AGENT_OFFICE_DEMO = (() => {
     base.staff.forEach((o, i) => {
       if (i % 2 === 0 || o.kind === 'model') stateMap.set(o.id, 'busy');
     });
+  }
+
+  function triggerApproval(lang) {
+    const list = PRESETS[currentKey][lang === 'zh' ? 'zh' : 'en'].staff;
+    const target = list.find(o => o.id === 'claude-code') || list.find(o => o.kind !== 'model');
+    if (!target) return null;
+    const cur = stateMap.get(target.id) || target.state;
+    if (cur === 'waiting') {
+      stateMap.set(target.id, 'busy');
+      detailMap.delete(target.id);
+      return false;
+    }
+    stateMap.set(target.id, 'waiting');
+    detailMap.set(target.id, {
+      zh: '卡在权限弹窗，等你点击允许执行 Bash (pytest)',
+      en: 'Waiting for your permission to run Bash (pytest)',
+    });
+    return true;
   }
 
   function addTempAgent(title, task) {
@@ -224,7 +244,7 @@ window.AGENT_OFFICE_DEMO = (() => {
 
     // Gentle live animation: periodically summon or rest 1 worker so the studio feels alive
     if (tickCount > 1 && tickCount % 4 === 0) {
-      const candidates = raw.staff.filter(o => o.id !== 'ollama:llama3.1:8b');
+      const candidates = raw.staff.filter(o => o.id !== 'ollama:llama3.1:8b' && (stateMap.get(o.id) || o.state) !== 'waiting');
       const pick = candidates[tickCount % candidates.length];
       if (pick) {
         const cur = stateMap.get(pick.id) || pick.state;
@@ -235,7 +255,8 @@ window.AGENT_OFFICE_DEMO = (() => {
     let busyCount = 0;
     raw.staff.forEach(o => {
       if (stateMap.has(o.id)) o.state = stateMap.get(o.id);
-      if (o.state === 'busy' || o.state === 'loading') busyCount += 1;
+      if (detailMap.has(o.id)) o.detail = detailMap.get(o.id)[lang === 'zh' ? 'zh' : 'en'];
+      if (o.state === 'busy' || o.state === 'loading' || o.state === 'waiting') busyCount += 1;
       o.last = o.staleSec ? now - o.staleSec : now - 15;
     });
 
@@ -291,5 +312,5 @@ window.AGENT_OFFICE_DEMO = (() => {
     }));
   }
 
-  return { setPreset, getPreset: () => currentKey, triggerBurst, addTempAgent, nextSnapshot, seedHistory };
+  return { setPreset, getPreset: () => currentKey, triggerBurst, triggerApproval, addTempAgent, nextSnapshot, seedHistory };
 })();
