@@ -37,21 +37,20 @@ Every local AI user hits the same 3 walls:
 
 ---
 
-## Key Features
+## Key Features (v0.2)
 
-- **🏢 Instant Busy/Idle Visual Floorplan (0.2s At-a-Glance Clarity):** Idle models and agents relax in the top **Cafe / Lounge (with a sleeping cat) / Quiet Study**. When a task runs (3s local sampling, sub-second for Webhook check-ins), they sprint to their desk and light up orange or blue.
-- **🧯 Real Memory Guard (16GB → 512GB Auto-Scaling):**
-  - Mirrors macOS Activity Monitor (`Anonymous + Wired + Compressed`) instead of fake free-page numbers, plus `nvidia-smi` VRAM tracking on Windows/Linux.
-  - Draws **live dashed Open Desks** right on the floorplan showing exact headroom for your tier (`3B/7B` on 16GB, `7B/14B` on 24–32GB, `14B/32B` on 64GB, `30B/70B` on 128–512GB).
-  - Detects **idle memory-hogging models** and gives one-copy `ollama stop` / `lms unload` commands when RAM gets tight.
-- **🧠 Configurable AI COO (Local Model or Any OpenAI-Compatible API + Custom Prompts):**
-  - Works out of the box with a zero-cost deterministic engine, auto-upgrades to your **idle local Ollama / LM Studio model**, or plugs into **any OpenAI-compatible API** (OpenAI, DeepSeek, OpenRouter, vLLM, etc.).
-  - Edit the **System Prompt** right in the UI or switch between 3 built-in personas: **AI Chief Operating Officer**, **Memory Guard & OOM Doctor**, and **Throughput Maximizer**.
-- **🔌 Auto-Discovery + 1-Line Webhook Check-In:**
-  - Automatically detects **Ollama**, **LM Studio**, **vLLM / llama.cpp**, **Claude Code**, **Codex CLI**, **OpenClaw**, **Aider**, **ComfyUI**, and **n8n**.
-  - Any custom Python/Node/bash script can walk into the office with a single `POST /api/report` call.
-- **📷 Built-in Privacy-Safe Share Card:** Click **Share Card** to export a crisp 2x Retina PNG with optional automatic name anonymization — ready for X, WeChat, or Reddit.
-- **🌐 Remote SSH Probe (Zero Install on Server):** Monitor a headless Mac Studio or Linux GPU box from your laptop with `--ssh your-host` without installing anything on the remote machine.
+- **🏢 Instant Busy/Idle Visual Floorplan (with Crafted Details):** Idle models and agents relax in the top **Cafe / Lounge / Quiet Study** (watch the sleeping studio cat wake up when ≥5 workers go into crunch mode!). When a task runs (3s local sampling, sub-second via Hooks/Webhook), workers sprint to their desks and light up orange or blue.
+- **🚨 Claude Code White-Box Hooks & Red Approval Flags (`--install-hooks`):**
+  - Run `python3 office.py --install-hooks` to safely attach non-blocking read-only hooks to Claude Code.
+  - See exact live tool actions (`Edit auth.ts`, `Bash pytest`) and get a **flashing red "NEEDS YOU" flag + browser tab badge + optional chime** the instant an agent blocks waiting for your permission.
+- **🧮 Local LLM Inference Physics Lab (VRAM × KV Cache × tok/s):**
+  - Click **VRAM Lab** to simulate adding any open-weights model (`Qwen3`, `DeepSeek-R1`, `Gemma 4`, `Llama 3.3`, including **GQA/MLA & MoE** active params) with custom quantization (`Q4_K_M`, `MLX-4bit`, `Q8_0`, `BF16`), context window (`4K → 128K`), parallel slots, and KV precision (`FP16 / Q8_0 / Q4_0`) — predicting exact VRAM footprint and decode `tok/s` from your chip's real memory bandwidth.
+- **🧯 Real Memory Guard + 7-Day SQLite Blackbox:**
+  - Mirrors macOS Activity Monitor (`Anonymous + Wired + Compressed`) + NVIDIA `nvidia-smi`, draws **live dashed Open Desks** (auto-scaled from 16GB to 512GB), records a **7-day zero-dependency SQLite history** with live load sparklines, flags long-idle memory hogs, and offers confirmation-gated one-click `ollama stop` / `lms unload`.
+- **🧠 History-Aware AI COO (Local LLM or Any OpenAI-Compatible API + Custom Prompts):**
+  - Feeds your 24h–7d history into either your **free local Ollama / LM Studio model** or **any OpenAI-compatible API** with customizable System Prompts and 3 personas (**AI COO**, **Memory Guard Doctor**, **Throughput Maximizer**).
+- **⌨️ Developer Craft (`⌘K` Command Palette + Physical Mechanical Keyboard Audio + Share Card):**
+  - Hit `Ctrl+K` / `⌘K` to jump to any worker or tool; toggle **optional Web Audio tactile mechanical keystrokes** whose typing cadence scales with live busy workers; click **Share Card** for a 2x Retina privacy-safe PNG.
 
 ---
 

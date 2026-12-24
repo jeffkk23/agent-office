@@ -256,7 +256,9 @@ def _resolve_llm_target(
     return ("http://127.0.0.1:1234/v1/chat/completions", "", mid, f"{mid} (LM Studio)")
 
 
-def build_user_context(snapshot: Dict[str, Any], lang: str) -> str:
+def build_user_context(
+    snapshot: Dict[str, Any], lang: str, history_summary: Optional[Dict[str, Any]] = None
+) -> str:
     m = snapshot.get("machine") or {}
     staff = snapshot.get("staff") or []
     cap = compute_capacity(snapshot)
@@ -264,6 +266,7 @@ def build_user_context(snapshot: Dict[str, Any], lang: str) -> str:
     models = [o for o in staff if o.get("kind") == "model"]
     agents = [o for o in staff if o.get("kind") != "model"]
     busy = [o for o in staff if o.get("state") in ("busy", "loading")]
+    waiting = [o for o in staff if o.get("state") == "waiting"]
 
     m_txt = "; ".join(
         f"{o.get('title')} ({o.get('detail')}, {o.get('gb')}G, slots={o.get('slots') or 1}, state={o.get('state')})"
@@ -273,6 +276,20 @@ def build_user_context(snapshot: Dict[str, Any], lang: str) -> str:
         f"{o.get('title')} ({o.get('detail')}, state={o.get('state')}, cpu={o.get('cpu') or 0}%)"
         for o in agents
     ) or "None detected"
+
+    hist_txt = ""
+    if history_summary and history_summary.get("samples", 0) >= 3:
+        zombies = [
+            f"{x['model_id']} ({x['gb']}G, idle {x['idle_min']}m, busy {x['busy_ratio']}%)"
+            for x in (history_summary.get("models") or [])
+            if x.get("busy_ratio", 0) < 5 and x.get("gb", 0) >= 3.0
+        ][:3]
+        hist_txt = (
+            f"\n24h Time-Series Blackbox ({history_summary['samples']} samples): "
+            f"avg CPU {history_summary['avg_cpu']}%, peak CPU {history_summary['peak_cpu']}%, "
+            f"peak RAM {history_summary['peak_ram_pct']}%, memory pressure incidents={history_summary['pressure_incidents']}. "
+            + (f"Low-use heavy models: {'; '.join(zombies)}." if zombies else "")
+        )
 
     lang_instruction = (
         "Output all JSON string values in concise, punchy Simplified Chinese."
@@ -286,16 +303,19 @@ def build_user_context(snapshot: Dict[str, Any], lang: str) -> str:
         f"(available {cap['ram_avail']} GiB, memory pressure level={m.get('pressure')}).\n"
         f"GPU VRAM Budget: used {cap['gpu_used']} / safe {cap['gpu_safe']} GiB (hard limit {cap['gpu_limit']} GiB), "
         f"spare {cap['gpu_avail']} GiB (fits +{cap['small_cap']}x {tier['small_label']} or +{cap['large_cap']}x {tier['large_label']}).\n"
-        f"Concurrency: {cap['slots_free']}/{cap['slots_total']} model slots idle. Busy workers: {len(busy)}/{len(staff)}.\n"
+        f"Concurrency: {cap['slots_free']}/{cap['slots_total']} model slots idle. Busy workers: {len(busy)}/{len(staff)}. Waiting human approval: {len(waiting)}.\n"
         f"Loaded Local Models ({len(models)}): {m_txt}\n"
         f"Active Agents & Scripts ({len(agents)}): {a_txt}\n"
-        f"Additional Agent Headroom: ~+{cap['free_agents']} lightweight agents.\n"
+        f"Additional Agent Headroom: ~+{cap['free_agents']} lightweight agents.{hist_txt}\n"
         f"{lang_instruction}"
     )
 
 
 def run_coo_advice(
-    snapshot: Dict[str, Any], ai_cfg: Dict[str, Any], lang: str = "zh"
+    snapshot: Dict[str, Any],
+    ai_cfg: Dict[str, Any],
+    lang: str = "zh",
+    history_summary: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Run AI COO review via configured API / local model, or gracefully return instant rules."""
     t0 = time.time()
@@ -315,7 +335,7 @@ def run_coo_advice(
     preset_key = str(ai_cfg.get("preset") or "coo")
     custom_prompt = str(ai_cfg.get("custom_prompt") or "").strip()
     system_prompt = custom_prompt or DEFAULT_PROMPTS.get(preset_key, DEFAULT_PROMPTS["coo"])["prompt"]
-    user_prompt = build_user_context(snapshot, lang=lang)
+    user_prompt = build_user_context(snapshot, lang=lang, history_summary=history_summary)
 
     payload = json.dumps(
         {

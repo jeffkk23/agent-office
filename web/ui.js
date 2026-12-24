@@ -21,7 +21,7 @@ let officeConfig={
 
 const I18N={
   zh:{
-    shareBtn:'分享卡片',connectBtn:'接入员工',burstBtn:'模拟任务高峰',
+    labBtn:'显存沙盘',shareBtn:'分享卡片',connectBtn:'接入员工',burstBtn:'模拟任务高峰',soundOff:'键盘声效',soundOn:'键盘声开',
     kpiBusy:'此刻忙碌',kpiModels:'AI 模型工位',kpiAgents:'AI 员工工位',kpiHw:'整机负载',ramShort:'内存',
     privacyBtn:'脱敏模式',modeRoom:'工作室',modeList:'清单',
     gIdle:'上方休闲区 = 待命',gLoad:'蓝灯 = 加载/排队',gBusy:'橙灯 = 正在作业',gEmpty:'虚线 = 可扩容空位',
@@ -29,12 +29,12 @@ const I18N={
     onDuty:'此刻值班',recentAct:'最近动态',allLink:'全部 ›',
     capTitle:'扩容与空工位',howCalc:'怎么算 ›',addAgentsLabel:'② 可新增员工',
     hwTitle:'硬件与内存守护',memPlanLink:'内存配比 ›',
-    footer1:'点击人物或虚线空位查看详情',footer2:'100% 本地只读采样 · 零云端上报',
+    footer1:'点击人物或虚线空位查看详情 · 按 Ctrl+K 唤出命令面板',footer2:'100% 本地只读采样 · 零云端上报',
     demoLabel:'切换 4 套真实硬件场景体验：',
     presets:['轻量机器人 (0.25核/0.5G)','常规 Agent (1核/2G)','重度批处理 (4核/8G)'],
   },
   en:{
-    shareBtn:'Share Card',connectBtn:'Add Agent',burstBtn:'Simulate Burst',
+    labBtn:'VRAM Lab',shareBtn:'Share Card',connectBtn:'Add Agent',burstBtn:'Simulate Burst',soundOff:'Sound',soundOn:'Keystrokes On',
     kpiBusy:'Active Now',kpiModels:'Local LLM Desks',kpiAgents:'AI Agent Desks',kpiHw:'System Load',ramShort:'RAM',
     privacyBtn:'Safe Names',modeRoom:'Studio',modeList:'List',
     gIdle:'Top Lounge = Idle',gLoad:'Blue = Loading / Queued',gBusy:'Orange = Working',gEmpty:'Dashed = Open Capacity',
@@ -42,11 +42,47 @@ const I18N={
     onDuty:'ON DUTY',recentAct:'Recent Activity',allLink:'All ›',
     capTitle:'Capacity & Empty Desks',howCalc:'Formula ›',addAgentsLabel:'② Addable Agents',
     hwTitle:'Hardware & Guard',memPlanLink:'RAM Plan ›',
-    footer1:'Click any worker or dashed desk for details',footer2:'100% local read-only telemetry',
+    footer1:'Click any worker or dashed desk · Press Ctrl+K / ⌘K for Command Palette',footer2:'100% local read-only telemetry',
     demoLabel:'Try 4 real hardware setups:',
     presets:['Light Bot (0.25c / 0.5G)','Standard Agent (1c / 2G)','Heavy Pipeline (4c / 8G)'],
   },
 }
+
+const PHYSICS_MODELS=[
+  {id:'qwen3-4b',name:'Qwen3 4B',params:4.0,active:4.0,layers:36,kvHeads:8,headDim:128},
+  {id:'llama3.3-8b',name:'Llama 3.3 / 3.1 8B',params:8.0,active:8.0,layers:32,kvHeads:8,headDim:128},
+  {id:'qwen3-8b',name:'Qwen3 8B',params:8.2,active:8.2,layers:36,kvHeads:8,headDim:128},
+  {id:'deepseek-r1-14b',name:'DeepSeek-R1 14B',params:14.8,active:14.8,layers:48,kvHeads:8,headDim:128},
+  {id:'gemma4-31b',name:'Gemma 4 31B (Hybrid SWA)',params:31.0,active:31.0,layers:62,globalLayers:12,swaLayers:50,swaWin:1024,kvHeads:16,headDim:128},
+  {id:'qwen3-32b',name:'Qwen3 32B',params:32.8,active:32.8,layers:64,kvHeads:8,headDim:128},
+  {id:'qwen3-30b-a3b',name:'Qwen3 30B-A3B (MoE)',params:30.5,active:3.3,layers:48,kvHeads:4,headDim:128},
+  {id:'llama3.3-70b',name:'Llama 3.3 70B',params:70.6,active:70.6,layers:80,kvHeads:8,headDim:128},
+  {id:'qwen3-235b-a22b',name:'Qwen3 235B-A22B (MoE)',params:235.0,active:22.0,layers:94,kvHeads:4,headDim:128},
+  {id:'deepseek-r1-671b',name:'DeepSeek-R1 671B (MLA MoE)',params:671.0,active:37.0,layers:61,mlaDim:576},
+]
+const QUANT_MAP={'Q4_K_M':4.85,'MLX-4bit':4.50,'Q6_K':6.56,'Q8_0':8.50,'BF16':16.0}
+const KV_MAP={'FP16':2.0,'Q8_0':1.06,'Q4_0':0.56}
+function detectBwGbs(chip,gpu){
+  const t=(String(chip||'')+' '+String(gpu||'')).toLowerCase()
+  const rules=[[/h100/,3350],[/a100/,1935],[/5090/,1792],[/4090/,1008],[/3090/,936],[/m4\s*ultra/,819],[/m[1-3]\s*ultra/,800],[/4080/,717],[/m4\s*max/,546],[/4070/,504],[/m[1-3]\s*max/,400],[/3060/,360],[/m4\s*pro/,273],[/m[1-3]\s*pro/,200],[/m4\b/,120],[/m[23]\b/,100],[/m1\b/,68]]
+  for(const [rx,bw] of rules)if(rx.test(t))return bw
+  return 55
+}
+function simulatePhysicsLocal(mid,quant,ctxK,slots,kvQ,availGb,chip,gpu){
+  const sp=PHYSICS_MODELS.find(x=>x.id===mid)||PHYSICS_MODELS[2]
+  const bits=QUANT_MAP[quant]||4.85, kvB=KV_MAP[kvQ]||2.0, ctx=ctxK*1024
+  const wGb=(sp.params*1e9*(bits/8))/(2**30)
+  let kvGb=0
+  if(sp.mlaDim)kvGb=(sp.layers*sp.mlaDim*ctx*slots*kvB)/(2**30)
+  else if(sp.swaLayers)kvGb=((sp.globalLayers*ctx+sp.swaLayers*Math.min(ctx,sp.swaWin))*2*sp.kvHeads*sp.headDim*kvB*slots)/(2**30)
+  else kvGb=(2*sp.layers*sp.kvHeads*sp.headDim*ctx*slots*kvB)/(2**30)
+  const ovGb=Math.max(0.35,wGb*0.055), tot=wGb+kvGb+ovGb
+  const bw=detectBwGbs(chip,gpu), actGbDec=sp.active*(bits/8)
+  const tps=Math.round(Math.min(220,(bw*0.72)/Math.max(actGbDec,0.25))*10)/10
+  const after=Math.round((availGb-tot)*10)/10
+  return {name:sp.name,wGb:Math.round(wGb*100)/100,kvGb:Math.round(kvGb*100)/100,ovGb:Math.round(ovGb*100)/100,tot:Math.round(tot*100)/100,after,bw,tps,verdict:after>=2?'fits':after>=0?'tight':'oom'}
+}
+let prevWaitingCount=0
 
 const DEFAULT_PROMPTS_LOCAL={
   coo:{
@@ -89,6 +125,7 @@ function kindLabel(k){
              :({bot:'Daemon Bot',model:'Local LLM',task:'Agent / Script',art:'Visual Gen'}[k]||'Worker')
 }
 function stateText(o){
+  if(o.state==='waiting')return zh()?'等你审批':'Needs You'
   if(o.state==='loading'){
     if(zh())return o.raw==='unloading'?'卸载中':o.queue||['queued','waiting'].includes(o.raw)?'排队中':'加载中'
     return o.raw==='unloading'?'Unloading':o.queue||['queued','waiting'].includes(o.raw)?'Queued':'Loading'
@@ -342,7 +379,14 @@ function renderMemoryBanner(cap){
 
 function updateOverview(cap){
   const s=data.staff, m=data.machine, t=cap.tier
-  const busy=s.filter(o=>o.state==='busy'), loading=s.filter(o=>o.state==='loading'), idle=s.filter(o=>o.state==='idle')
+  const busy=s.filter(o=>o.state==='busy'||o.state==='waiting'), loading=s.filter(o=>o.state==='loading'), idle=s.filter(o=>o.state==='idle')
+  const waiting=s.filter(o=>o.state==='waiting')
+  if(window.AGENT_OFFICE_SOUND){
+    window.AGENT_OFFICE_SOUND.setBusyCount(busy.length)
+    if(waiting.length>prevWaitingCount)window.AGENT_OFFICE_SOUND.alert()
+  }
+  prevWaitingCount=waiting.length
+  document.title=waiting.length?('⚠️ ('+waiting.length+' '+(zh()?'待审批':'Waiting')+') Agent Office'):(zh()?'Agent Office · AI 办公室':'Agent Office — Visual Command Center & AI COO')
   const models=s.filter(o=>o.kind==='model'), agents=s.filter(o=>o.kind!=='model')
 
   const kBusy=$('#kpi-busy')
@@ -380,7 +424,7 @@ function updateOverview(cap){
 function updateSidebar(cap){
   const s=data.staff, m=data.machine, t=cap.tier
   const b=s.filter(o=>o.state==='busy'), loading=s.filter(o=>o.state==='loading'), rest=s.filter(o=>o.state==='idle')
-  const active=[...b,...loading].sort((x,y)=>Number(y.state==='busy')-Number(x.state==='busy')||Number(y.kind==='model')-Number(x.kind==='model'))
+  const active=[...s.filter(o=>o.state==='waiting'),...b,...loading].sort((x,y)=>Number(y.state==='waiting')-Number(x.state==='waiting')||Number(y.state==='busy')-Number(x.state==='busy')||Number(y.kind==='model')-Number(x.kind==='model'))
 
   const headline=b.length?(zh()?b.length+' 位正在工位作业':b.length+' Working at Desks'):loading.length?(zh()?loading.length+' 位加载或排队':loading.length+' Loading'):(zh()?'全员休闲待命':'All Idle')
   const deskRow=o=>{
@@ -422,6 +466,23 @@ function updateSidebar(cap){
     '<p class="muted">'+(zh()
       ?('可用 '+cap.ramAvail+' GiB（可回收缓存 '+Math.round(m.cached||0)+' GiB）· 压力：'+({1:'正常',2:'偏高 ⚠️',4:'严重 🔴'}[m.pressure]||'正常'))
       :('Avail '+cap.ramAvail+' GiB (cache '+Math.round(m.cached||0)+' GiB) · Pressure: '+({1:'Normal',2:'Elevated ⚠️',4:'Critical 🔴'}[m.pressure]||'Normal')))+'</p>'
+
+  const spWrap=$('#sparkWrap')
+  if(spWrap){
+    const pts=history5.slice(-24)
+    const mkLine=(vals,color)=>{
+      if(vals.length<2)return ''
+      const step=240/(vals.length-1)
+      const d=vals.map((v,i)=>(i===0?'M':'L')+(i*step).toFixed(1)+' '+(32-Math.min(100,Math.max(0,v||0))*0.28).toFixed(1)).join(' ')
+      return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>'
+    }
+    const cpuVals=pts.map(p=>p.cpu??0)
+    const ramVals=pts.map(()=>cap.ramPct)
+    spWrap.innerHTML='<div class="spark-head"><span>'+(zh()?'实时负载波形（CPU 绿 / 内存 橙）':'Live Load Sparkline (CPU / RAM)')+'</span><span>'+pts.length+' pts</span></div>'+
+      '<svg class="spark-svg" viewBox="0 0 240 34" preserveAspectRatio="none">'+
+      '<line x1="0" y1="32" x2="240" y2="32" stroke="#cbd5e1" stroke-width="1"/>'+
+      mkLine(ramVals,'#d97706')+mkLine(cpuVals,'#0d7a55')+'</svg>'
+  }
 
   const kv=(k,v)=>'<div class="kv"><span>'+k+'</span><b title="'+esc(v)+'">'+esc(v)+'</b></div>'
   $('#trafficBody').innerHTML=
@@ -517,8 +578,8 @@ function draw(){
   updateSidebar(cap)
 
   const groups={
-    all:f,busy:f.filter(o=>o.state==='busy'),loading:f.filter(o=>o.state==='loading'),
-    idle:f.filter(o=>o.state==='idle'),alert:f.filter(o=>!['busy','idle','loading'].includes(o.state)),
+    all:f,busy:f.filter(o=>o.state==='busy'||o.state==='waiting'),loading:f.filter(o=>o.state==='loading'),
+    idle:f.filter(o=>o.state==='idle'),alert:f.filter(o=>!['busy','idle','loading','waiting'].includes(o.state)),
   }
   const fNames=zh()?{all:'全员',busy:'忙碌',loading:'加载',idle:'待命',alert:'离线'}:{all:'All',busy:'Active',loading:'Loading',idle:'Idle',alert:'Offline'}
   const navHtml=Object.entries(groups).filter(([k,v])=>k!=='alert'||v.length||filter==='alert').map(([k,v])=>
@@ -647,8 +708,8 @@ async function buildShareCardDataUrl(anonymize){
 async function detail(key){
   focusKey=key
   let title='',body='',hero=''
-  const cap=data?calcCapacity(data):null
-  const m=data?.machine||{}
+  const cap=data?calcCapacity(data):{gpuUsed:0,gpuSafe:16,gpuLimit:16,gpuAvail:16,gpuPct:0,modelWeights:0,tier:tierProfile(16),smallCap:0,largeCap:0,totalSlots:0,freeSlots:0,ramUsed:0,ramAvail:16,ramPct:0,freeAgents:0,presetLabel:'',idleHogs:[],tight:false}
+  const m=data?.machine||{ram:16,chip:'',gpu_name:''}
 
   if(key==='cooConfig'){
     title=zh()?'⚙️ 配置 AI COO 管家（API 与提示词）':'⚙️ Configure AI COO (API & Prompt)'
@@ -695,14 +756,44 @@ async function detail(key){
       '<label style="display:flex;align-items:center;gap:8px;margin:8px 0"><input type="checkbox" id="shareAnon" checked> '+(zh()?'自动隐私脱敏（隐藏私密项目/脚本名）':'Anonymize private project & script names')+'</label>'+
       '<img id="shareImg" class="share-preview" alt="Share card preview">'+
       '<div class="btn-bar"><button class="btn-primary" id="downloadShareBtn">'+(zh()?'⬇ 下载 2x 高清 PNG':'⬇ Download 2x PNG')+'</button></div>'
+  }else if(key==='vramLab'){
+    title=zh()?'🧮 本地大模型显存 × KV Cache × 速度物理沙盘':'🧮 Local LLM VRAM, KV-Cache & tok/s Physics Lab'
+    body='<p>'+(zh()?'按真实 Transformer 架构（GQA/MLA 注意力头、MoE 激活参数）与你的芯片显存带宽，实时测算再加一个模型会不会爆内存、跑多快：':'Exact Transformer weights + KV-Cache + memory-bandwidth decode speed simulator tailored to your live headroom:')+'</p>'+
+      '<div class="form-grid" id="labForm">'+
+        '<div class="form-row2">'+
+          '<div class="field"><label>'+(zh()?'选择要测试的模型':'Model Architecture')+'</label><select id="labModel">'+
+            PHYSICS_MODELS.map((pm,idx)=>'<option value="'+pm.id+'"'+(idx===5?' selected':'')+'>'+esc(pm.name)+'</option>').join('')+
+          '</select></div>'+
+          '<div class="field"><label>'+(zh()?'权重精度 / 量化':'Weight Quantization')+'</label><select id="labQuant">'+
+            Object.keys(QUANT_MAP).map(q=>'<option value="'+q+'">'+q+'</option>').join('')+
+          '</select></div>'+
+        '</div>'+
+        '<div class="form-row2">'+
+          '<div class="field"><label>'+(zh()?'上下文窗口：':'Context Window: ')+'<b id="labCtxLbl">16K</b></label><input type="range" id="labCtx" min="4" max="128" step="4" value="16"></div>'+
+          '<div class="field"><label>'+(zh()?'并发槽位：':'Parallel Slots: ')+'<b id="labSlotsLbl">2</b></label><input type="range" id="labSlots" min="1" max="8" step="1" value="2"></div>'+
+        '</div>'+
+        '<div class="field"><label>'+(zh()?'KV Cache 精度':'KV Cache Precision')+'</label><select id="labKv">'+
+          '<option value="FP16">FP16 (Default · Full Precision)</option><option value="Q8_0">Q8_0 (Saves ~47% KV RAM)</option><option value="Q4_0">Q4_0 (Saves ~72% KV RAM)</option>'+
+        '</select></div>'+
+      '</div>'+
+      '<div id="labOut"></div>'
+  }else if(key==='cmdk'){
+    title=zh()?'⌘K 快捷命令面板':'⌘K Command Palette'
+    body='<input class="cmdk-input" id="cmdkInput" placeholder="'+(zh()?'输入员工名或功能（如：沙盘、防爆、音效、审批、分享）…':'Search workers or commands (VRAM lab, sound, share, approval)…')+'" autocomplete="off">'+
+      '<div class="cmdk-list" id="cmdkList"></div>'
   }else if(key==='connect'){
-    title=zh()?'＋ 30 秒把你的 Agent 接入办公室':'＋ Connect Any Agent in 30 Seconds'
+    title=zh()?'＋ 接入你的 Agent 与 Claude Code 白盒 Hook':'＋ Connect Any Agent & Claude Code White-Box Hooks'
     const baseOrigin=demoMode?'http://127.0.0.1:18942':location.origin
     const curlCmd=`curl -X POST ${baseOrigin}/api/report \\\n  -H "Content-Type: application/json" \\\n  -d '{"id":"research-bot","title":"Research Bot","state":"busy","task":"Analyzing 20 papers"}'`
-    body='<p>'+(zh()?'Agent Office 开箱自动探测 <b>Ollama / LM Studio / Claude Code / Codex / OpenClaw / ComfyUI</b>。你自己的 Python/Node 机器人只需加一行 Webhook 打卡，就能立刻小跑进工位干活：':'Auto-discovers <b>Ollama, LM Studio, Claude Code, Codex, OpenClaw, ComfyUI</b>. For your own scripts or bots, add 1 webhook line:')+'</p>'+
+    body='<h3>'+(zh()?'方式 1：一条命令开启 Claude Code「等你审批举红牌」':'Option 1: 1-Command Claude Code White-Box Hooks')+'</h3>'+
+      '<p>'+(zh()?'安装后，办公室里的小人能实时显示 Claude 正在改哪个文件；一旦卡在弹窗等你点批准，小人立刻在工位举红牌并响提示音！':'Shows exact live tool actions ("Editing auth.ts") and raises a flashing red badge when Claude pauses waiting for your permission.')+'</p>'+
+      '<div class="code-box">python office.py --install-hooks</div>'+
+      '<h3>'+(zh()?'方式 2：任意脚本一行 Webhook 打卡':'Option 2: 1-Line Webhook Check-In for Any Script')+'</h3>'+
       '<div class="code-box">'+esc(curlCmd)+'</div>'+
-      '<p>'+(zh()?'干完活发 <code>{"id":"research-bot","state":"idle"}</code>，小人就会自动溜达回茶水间喝咖啡。也可以在项目根目录建 <code>agents.json</code> 永久绑定本地常驻进程。':'Send <code>{"id":"research-bot","state":"idle"}</code> when done and the worker walks back to the cafe lounge.')+'</p>'+
-      '<div class="btn-bar"><button class="btn-primary" id="testCheckinBtn">'+(zh()?'⚡ 立刻测试：召唤一个新员工上班！':'⚡ Test Now: Summon a New Agent!')+'</button></div>'
+      '<div class="btn-bar">'+
+        '<button class="btn-secondary" id="testWaitBtn">'+(zh()?'🚨 模拟审批举红牌':'🚨 Simulate Approval Flag')+'</button>'+
+        '<button class="btn-primary" id="testCheckinBtn">'+(zh()?'⚡ 召唤新员工上班':'⚡ Summon Test Agent')+'</button>'+
+      '</div>'
   }else if(key==='memoryGuard'){
     title=zh()?'🧯 内存防爆管家 & 全档位最优模型配比':'🧯 Memory Guard & Golden RAM Lineup'
     const hog=cap.idleHogs[0]
@@ -724,7 +815,7 @@ async function detail(key){
     body=stat(zh()?'物理内存 / GPU 安全线':'Total RAM / Safe GPU',m.ram+' GiB / '+cap.gpuSafe+' GiB')+
       stat(zh()?'真实已用 / 真实可用':'Real Used / Available',cap.ramUsed+' GiB / '+cap.ramAvail+' GiB')+
       stat(zh()?'当前 GPU 已锁显存':'Locked GPU VRAM',cap.gpuUsed+' GiB ('+cap.gpuPct+'%)')+
-      (hog?'<h3>'+(zh()?'⚡ 立刻可释放的闲置显存':'⚡ Instant Reclaimable VRAM')+'</h3><p>'+esc(displayName(hog))+' ('+hog.gb+' GiB)</p><div class="cmd-row"><span class="cmd-chip">'+esc(cmd)+'</span><button type="button" class="btn-secondary copy-cmd" data-copy="'+esc(cmd)+'">'+(zh()?'📋 复制命令':'📋 Copy')+'</button></div>':'')+
+      (hog?'<h3>'+(zh()?'⚡ 立刻可释放的闲置显存':'⚡ Instant Reclaimable VRAM')+'</h3><p>'+esc(displayName(hog))+' ('+hog.gb+' GiB)</p><div class="cmd-row"><span class="cmd-chip">'+esc(cmd)+'</span><button type="button" class="btn-secondary copy-cmd" data-copy="'+esc(cmd)+'">'+(zh()?'📋 复制命令':'📋 Copy')+'</button>'+(!demoMode&&!String(data.route||'').startsWith('ssh:')?'<button type="button" class="btn-primary" id="unloadHogBtn" data-eng="'+esc(hog.engine)+'" data-mid="'+esc(hog.model_id||'')+'">'+(zh()?'🧹 确认卸载释放显存':'🧹 Unload Now')+'</button>':'')+'</div>':'')+
       '<h3>'+(zh()?'本地大模型 × 内存黄金配比表（已高亮你当前档位）':'Local LLM × RAM Golden Matrix (Your Tier Highlighted)')+'</h3>'+
       tableHtml+
       '<h3>'+(zh()?'为什么比系统监控准？':'Why This Beats Generic Monitors')+'</h3>'+
@@ -815,7 +906,74 @@ async function detail(key){
       $('#dialog').close()
       pollAdvice(true)
     }
+  }else if(key==='vramLab'){
+    const updateLab=()=>{
+      const mid=$('#labModel').value, q=$('#labQuant').value, ck=Number($('#labCtx').value), sl=Number($('#labSlots').value), kv=$('#labKv').value
+      $('#labCtxLbl').textContent=ck+'K'; $('#labSlotsLbl').textContent=String(sl)
+      const r=simulatePhysicsLocal(mid,q,ck,sl,kv,cap.gpuAvail,m.chip,m.gpu_name)
+      const vTxt=r.verdict==='fits'?(zh()?'✅ 放得下！运行宽裕':'✅ Fits Comfortably'):r.verdict==='tight'?(zh()?'⚠️ 勉强塞下，接近红线':'⚠️ Tight Fit — Near Limit'):(zh()?'🔴 显存不足，继续加载将爆内存/卡死！':'🔴 OOM Risk — Exceeds Safe VRAM!')
+      $('#labOut').innerHTML='<div class="lab-result '+r.verdict+'">'+
+        '<strong>'+vTxt+'</strong>'+
+        '<div class="lab-kpi-row">'+
+          '<div class="lab-kpi"><small>'+(zh()?'预计总占显存':'Total VRAM')+'</small><b>'+r.tot+' GiB</b></div>'+
+          '<div class="lab-kpi"><small>'+(zh()?'预估吐字速度':'Est. Decode')+'</small><b>~'+r.tps+' tok/s</b></div>'+
+          '<div class="lab-kpi"><small>'+(zh()?'装完剩余安全显存':'Headroom Left')+'</small><b>'+r.after+' GiB</b></div>'+
+        '</div>'+
+        '<p class="muted" style="margin-top:8px">'+(zh()
+          ?('拆解：权重 '+r.wGb+'G + KV Cache '+r.kvGb+'G ('+ck+'K×'+sl+'并发) + 运行缓冲 '+r.ovGb+'G · 按芯片带宽 ~'+r.bw+' GB/s 估算')
+          :('Breakdown: Weights '+r.wGb+'G + KV Cache '+r.kvGb+'G ('+ck+'K×'+sl+' slots) + Overhead '+r.ovGb+'G · ~'+r.bw+' GB/s bandwidth'))+'</p>'+
+      '</div>'
+    }
+    ['labModel','labQuant','labCtx','labSlots','labKv'].forEach(id=>{const el=$('#'+id);if(el)el.oninput=updateLab})
+    updateLab()
+  }else if(key==='cmdk'){
+    const buildActions=()=>{
+      const acts=[
+        {lbl:zh()?'🧮 打开显存与速度物理沙盘 (VRAM Lab)':'🧮 Open VRAM & tok/s Physics Lab',sub:'Physics',run:()=>detail('vramLab')},
+        {lbl:zh()?'🧯 打开内存防爆管家与黄金配比表':'🧯 Open Memory Guard & Golden Matrix',sub:'Memory',run:()=>detail('memoryGuard')},
+        {lbl:zh()?'⚙️ 配置 AI COO 管家（API 与提示词）':'⚙️ Configure AI COO (API & Prompt)',sub:'AI COO',run:()=>detail('cooConfig')},
+        {lbl:zh()?'📷 导出 2x 隐私脱敏分享卡片':'📷 Export 2x Privacy-Safe Share Card',sub:'PNG',run:()=>detail('share')},
+        {lbl:zh()?'🔊 切换机械键盘环境声效':'🔊 Toggle Mechanical Keyboard Sound',sub:'Audio',run:()=>{$('#soundToggle').click();$('#dialog').close()}},
+        {lbl:zh()?'🔒 切换隐私脱敏模式':'🔒 Toggle Privacy Safe Names',sub:'Privacy',run:()=>{$('#privacyToggle').click();$('#dialog').close()}},
+      ]
+      ;(data?.staff||[]).forEach(o=>{
+        acts.push({lbl:'👤 '+displayName(o)+' · '+stateText(o),sub:kindLabel(o.kind),run:()=>detail('seat:'+o.id)})
+      })
+      return acts
+    }
+    const acts=buildActions()
+    const renderCmdList=q=>{
+      const low=q.trim().toLowerCase()
+      const hits=acts.filter(a=>!low||a.lbl.toLowerCase().includes(low)||a.sub.toLowerCase().includes(low)).slice(0,10)
+      $('#cmdkList').innerHTML=hits.map((a,i)=>'<button type="button" class="cmdk-item" data-cmdi="'+i+'"><span>'+esc(a.lbl)+'</span><small>'+esc(a.sub)+'</small></button>').join('')
+      $('#cmdkList').querySelectorAll('[data-cmdi]').forEach((btn,idx)=>{btn.onclick=()=>hits[idx].run()})
+    }
+    renderCmdList('')
+    $('#cmdkInput').focus()
+    $('#cmdkInput').oninput=e=>renderCmdList(e.target.value)
+  }else if(key==='memoryGuard'){
+    const uBtn=$('#unloadHogBtn')
+    if(uBtn){
+      uBtn.onclick=async()=>{
+        if(!confirm(zh()?('确认卸载 '+uBtn.dataset.mid+' 释放显存？'):('Unload '+uBtn.dataset.mid+' to free VRAM?')))return
+        uBtn.disabled=true
+        const r=await fetch('/api/action/unload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({engine:uBtn.dataset.eng,model_id:uBtn.dataset.mid})})
+        const j=await r.json()
+        uBtn.textContent=j.ok?(zh()?'✓ 已释放':'✓ Unloaded'):('✗ '+(j.message||j.error))
+        if(j.ok)setTimeout(()=>{$('#dialog').close();poll()},700)
+      }
+    }
   }else if(key==='connect'){
+    $('#testWaitBtn').onclick=async()=>{
+      if(demoMode){
+        const target=data.staff.find(o=>o.id==='claude-code')||data.staff.find(o=>o.kind!=='model')
+        if(target){target.state='waiting';target.detail=zh()?'卡在权限弹窗，等你点击允许执行 Bash':'Waiting for your permission to run Bash'}
+        $('#dialog').close();activity(data);render()
+      }else{
+        await fetch('/api/hook/claude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hook_event_name:'Notification',notification_type:'permission_prompt',session_id:'demo',cwd:'/workspace/app',message:'Approve Bash command'})})
+        $('#dialog').close();poll()
+      }
+    }
     $('#testCheckinBtn').onclick=async()=>{
       if(demoMode){
         window.AGENT_OFFICE_DEMO.addTempAgent(zh()?'调研专员 (Webhook)':'Research Bot',zh()?'正在分析 20 篇论文 · 实时打卡':'Analyzing 20 papers · Webhook')
@@ -900,6 +1058,12 @@ document.addEventListener('click',e=>{
     privacyMode=!privacyMode
     b.setAttribute('aria-pressed',String(privacyMode))
     draw()
+  }else if(b.id==='labBtn')detail('vramLab')
+  else if(b.id==='cmdKBtn')detail('cmdk')
+  else if(b.id==='soundToggle'){
+    const on=window.AGENT_OFFICE_SOUND?window.AGENT_OFFICE_SOUND.toggle():false
+    b.setAttribute('aria-pressed',String(on))
+    b.innerHTML=(on?'🔊 ':'🔇 ')+'<span>'+esc(T(on?'soundOn':'soundOff'))+'</span>'
   }else if(b.id==='shareBtn')detail('share')
   else if(b.id==='connectBtn')detail('connect')
   else if(b.id==='cooConfigBtn')detail('cooConfig')
@@ -915,6 +1079,14 @@ document.addEventListener('click',e=>{
     navigator.clipboard?.writeText(b.dataset.copy)
     const old=b.textContent; b.textContent=zh()?'✓ 已复制':'✓ Copied'; setTimeout(()=>b.textContent=old,1400)
   }else if(b.classList.contains('close'))$('#dialog').close()
+})
+
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){
+    e.preventDefault()
+    if($('#dialog').open&&focusKey==='cmdk')$('#dialog').close()
+    else detail('cmdk')
+  }
 })
 
 ;(async()=>{

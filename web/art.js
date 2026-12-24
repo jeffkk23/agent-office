@@ -95,7 +95,7 @@ function humanBody(oOrId,pose,away=false,compactSeat=false){
   const p=profileOf(oOrId)
   const walk=pose==='go'||pose==='run', work=pose==='work', loading=pose==='loading'
   const sip=pose==='coffee', read=pose==='read', chat=pose==='chat', sofa=pose==='sofa'
-  const seated=work||loading||pose==='desk'
+  const seated=work||loading||pose==='desk'||pose==='waiting'
   let s=''
 
   if(!seated){
@@ -132,6 +132,11 @@ function humanBody(oOrId,pose,away=false,compactSeat=false){
   }
   if(pose==='called'){
     upper+=at(16,-65,circle(0,0,8,'#ea580c')+textAt(0,4,'!',12,'#ffffff',800))
+  }
+  if(pose==='waiting'){
+    const flagTxt=window.currentLang==='zh'?'等你审批':'APPROVE'
+    const fw=window.currentLang==='zh'?54:56
+    upper+=at(16,-66,g('',line('M0 14v-14','#b91c1c',2)+rect(-fw/2,-16,fw,18,'#dc2626',5)+textAt(0,-4,flagTxt,9.5,'#ffffff',800),'waitFlag'))
   }
   if(loading){
     upper+=at(15,-62,circle(0,0,8,'#eff6ff',' stroke="#2563eb" stroke-width="1.6"')+g('',path('M-3.5 0a3.5 3.5 0 1 1 3.5 3.5','none','#2563eb',2),'spinner'))
@@ -211,15 +216,17 @@ function windowSky(){
   return s
 }
 
-function studioCat(x,y){
+function studioCat(x,y,awake=false){
+  const eyes=awake
+    ?circle(-10.5,-3.2,1.6,'#451a03')+circle(-6.5,-3.2,1.6,'#451a03')+circle(-10.8,-3.6,0.5,'#ffffff')+circle(-6.8,-3.6,0.5,'#ffffff')
+    :line('M-12 -3q1.5 1.8 3 0M-8 -3q1.5 1.8 3 0','#451a03',1.1)+textAt(14,-11,'z',9,'#64748b',700)
   return at(x,y,
     oval(0,3,22,8,'#dbe6de',' stroke="#b8cbbe" stroke-width="1"')+
     g('',path('M11 1q13 1 10 -8q-2 -3 -5 -2','none','#d97706',3.5),'tail')+
     oval(2,-1,13,7,'#f59e0b')+
     circle(-9,-3,6.5,'#fbbf24')+
     path('M-14 -7L-13 -13L-9 -8M-7 -8L-5 -13L-4 -7','#d97706')+
-    line('M-12 -3q1.5 1.8 3 0M-8 -3q1.5 1.8 3 0','#451a03',1.1)+
-    textAt(14,-11,'z',9,'#64748b',700)
+    eyes
   )
 }
 
@@ -253,7 +260,7 @@ function studioBackdrop(L){
   s+=rect(390,82,346,72,'#efe8da',16,' stroke="#e2d7c3" stroke-width="1" stroke-dasharray="5 4"')
   s+=rect(368,78,124,25,'#dce6df',8,' stroke="#bfd0c4" stroke-width="1.2"')+rect(634,78,124,25,'#dce6df',8,' stroke="#bfd0c4" stroke-width="1.2"')
   s+=rect(520,82,86,20,'#e5d6be',5,' stroke="#cfbca0" stroke-width="1.1"')
-  s+=studioCat(563,144)
+  s+='<g id="studio-cat-slot">'+studioCat(563,144,false)+'</g>'
   s+=miniPlant(352,74,.78)+miniPlant(774,74,.78)
   s+=line('M524 198h78','#f9f5ed',3)
 
@@ -368,28 +375,28 @@ function renderAgentDesk(d,o,meta,L){
     return ''
   }
 
-  const busy=o.state==='busy', load=o.state==='loading'
-  const stCls=busy?' is-busy':load?' is-load':''
+  const busy=o.state==='busy', load=o.state==='loading', wait=o.state==='waiting'
+  const stCls=wait?' is-wait':busy?' is-busy':load?' is-load':''
   const disp=displayName(o)
   const title=disp.length>11?disp.slice(0,10)+'…':disp
   const stTxt=stateText(o)
-  const pillBg=busy?'#ea580c':load?'#2563eb':o.state==='idle'?'#e5f7ef':'#fee2e2'
-  const pillFg=busy||load?'#ffffff':o.state==='idle'?'#0b6b49':'#b91c1c'
+  const pillBg=wait?'#dc2626':busy?'#ea580c':load?'#2563eb':o.state==='idle'?'#e5f7ef':'#fee2e2'
+  const pillFg=wait||busy||load?'#ffffff':o.state==='idle'?'#0b6b49':'#b91c1c'
 
   const monX=d.x+56, monY=d.y+34
   const monitor=
-    rect(monX,monY,84,26,busy?'#27150e':load?'#132240':'#edf2f5',5,' stroke="'+(busy?'#ea580c':load?'#2563eb':'#b8c5cf')+'" stroke-width="1.4"')+
+    rect(monX,monY,84,26,wait?'#450a0a':busy?'#27150e':load?'#132240':'#edf2f5',5,' stroke="'+(wait?'#dc2626':busy?'#ea580c':load?'#2563eb':'#b8c5cf')+'" stroke-width="1.4"')+
     '<g class="screen-live">'+
-      rect(monX+6,monY+6,34,3.8,busy?'#fdba74':'#93c5fd',1.5,' class="code-bar"')+
-      rect(monX+6,monY+12.5,54,3.8,busy?'#fb923c':'#60a5fa',1.5,' class="code-bar"')+
-      rect(monX+6,monY+19,26,3.8,busy?'#fed7aa':'#bfdbfe',1.5,' class="code-bar"')+
+      rect(monX+6,monY+6,34,3.8,wait?'#fca5a5':busy?'#fdba74':'#93c5fd',1.5,' class="code-bar"')+
+      rect(monX+6,monY+12.5,54,3.8,wait?'#f87171':busy?'#fb923c':'#60a5fa',1.5,' class="code-bar"')+
+      rect(monX+6,monY+19,26,3.8,wait?'#fecaca':busy?'#fed7aa':'#bfdbfe',1.5,' class="code-bar"')+
     '</g>'+
-    (!busy&&!load?line('M'+(monX+30)+' '+(monY+13)+'h24','#94a3b8',2.2):'')
+    (!busy&&!load&&!wait?line('M'+(monX+30)+' '+(monY+13)+'h24','#94a3b8',2.2):'')
 
   return '<g class="desk-unit'+stCls+'" data-desk-id="'+esc(o.id)+'" filter="url(#cardShadow)">'+
     rect(d.x,d.y,d.w,d.h,'#ffffff',12,' class="desk-halo" stroke="#c7d3cc" stroke-width="1.5"')+
-    (busy||load?rect(d.x+12,d.y+1.5,d.w-24,3.5,busy?'#ea580c':'#2563eb',2):'')+
-    (busy||load?rect(d.x+2,d.y+2,d.w-4,d.h-4,'none',10,' class="desk-pulse" stroke="'+(busy?'#fb923c':'#60a5fa')+'" stroke-width="1.6"'):'')+
+    (wait||busy||load?rect(d.x+12,d.y+1.5,d.w-24,3.5,wait?'#dc2626':busy?'#ea580c':'#2563eb',2):'')+
+    (wait||busy||load?rect(d.x+2,d.y+2,d.w-4,d.h-4,'none',10,' class="desk-pulse" stroke="'+(wait?'#ef4444':busy?'#fb923c':'#60a5fa')+'" stroke-width="1.6"'):'')+
     circle(d.seatX,d.seatY-16,15,'#eff4f1',' stroke="#d5e0d9" stroke-width="1"')+
     textAt(d.x+56,d.y+25,esc(title),12.5,'#0f172a',800,'start')+
     monitor+
@@ -451,7 +458,7 @@ const officeScene=(()=>{
     return pts
   }
 
-  const isSummoned=a=>a.o.state==='busy'||a.o.state==='loading'
+  const isSummoned=a=>a.o.state==='busy'||a.o.state==='loading'||a.o.state==='waiting'
 
   function pickLounge(o){
     if(loungeAssign.has(o.id))return LOUNGE_SPOTS[loungeAssign.get(o.id)]
@@ -473,7 +480,7 @@ const officeScene=(()=>{
   function desiredTarget(a){
     const desk=deskAssign.get(a.o.id)
     if(isSummoned(a)||stayAtDesk||!desk){
-      if(desk)return {x:desk.seatX,y:desk.seatY,pose:a.o.state==='busy'?'work':a.o.state==='loading'?'loading':'desk',atDesk:true,compact:!!desk.compact}
+      if(desk)return {x:desk.seatX,y:desk.seatY,pose:a.o.state==='waiting'?'waiting':a.o.state==='busy'?'work':a.o.state==='loading'?'loading':'desk',atDesk:true,compact:!!desk.compact}
     }
     const sp=pickLounge(a.o)
     return {x:sp.x,y:sp.y,pose:sp.pose,atDesk:false,compact:false}
@@ -536,7 +543,7 @@ const officeScene=(()=>{
   function settle(a){
     a.route=[];a.notice=0;a.wait=clock+14+Math.random()*14
     const t=a.target||{pose:'chat',atDesk:false,compact:false}
-    const pose=a.o.state==='busy'?'work':a.o.state==='loading'?'loading':t.atDesk?'desk':t.pose
+    const pose=a.o.state==='waiting'?'waiting':a.o.state==='busy'?'work':a.o.state==='loading'?'loading':t.atDesk?'desk':t.pose
     paint(a,pose,1,false,!!t.compact)
     a.el.setAttribute('transform','translate('+a.x.toFixed(1)+' '+a.y.toFixed(1)+')')
     updateBadge(a)
@@ -697,6 +704,16 @@ const officeScene=(()=>{
         :(agentStaff.length+' active · +'+freeAgentCount+' open desks')
     }
 
+    const catSlot=svgRoot.querySelector('#studio-cat-slot')
+    if(catSlot){
+      const awake=staff.filter(o=>o.state==='busy'||o.state==='waiting').length>=5
+      const key=awake?'1':'0'
+      if(catSlot.dataset.awake!==key){
+        catSlot.dataset.awake=key
+        catSlot.innerHTML=studioCat(563,144,awake)
+      }
+    }
+
     const allIds=new Set(staff.map(o=>o.id))
     for(const [id,a] of actors){
       if(!allIds.has(id)){a.el.remove();actors.delete(id);loungeAssign.delete(id)}
@@ -722,10 +739,12 @@ const officeScene=(()=>{
         const a=actors.get(o.id)
         const was=a.state
         a.o=o;a.state=o.state;a.order=idx
-        const becameUrgent=(o.state==='busy'||o.state==='loading')&&!['busy','loading'].includes(was)
-        const becameIdle=o.state==='idle'&&['busy','loading'].includes(was)
+        const becameUrgent=(o.state==='busy'||o.state==='loading'||o.state==='waiting')&&!['busy','loading','waiting'].includes(was)
+        const becameIdle=o.state==='idle'&&['busy','loading','waiting'].includes(was)
         if(becameUrgent||becameIdle){
           goTo(a,desiredTarget(a),becameUrgent)
+        }else if(o.state!==was){
+          settle(a)
         }else{
           const tgt=desiredTarget(a)
           if(!a.route.length&&a.target&&a.target.atDesk&&tgt.atDesk&&(Math.abs(tgt.x-a.x)>2||Math.abs(tgt.y-a.y)>2)){

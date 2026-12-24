@@ -119,6 +119,68 @@ class TestAgentOfficeCore(unittest.TestCase):
                 else:
                     os.environ["AGENT_OFFICE_API_KEY"] = old
 
+    def test_physics_vram_kv_and_bandwidth_math(self):
+        from agent_office.physics import simulate_model_fit
+        # 32B Q4 on 16GB spare VRAM should OOM, while 8B Q4 fits with healthy tok/s on M4 Pro
+        r_big = simulate_model_fit("qwen3-32b", "Q4_K_M", context_k=32, slots=2, avail_vram_gb=12.0, chip="Apple M4")
+        self.assertEqual(r_big["verdict"], "oom")
+        self.assertGreater(r_big["kv_cache_gb"], 1.5)
+        r_fit = simulate_model_fit("qwen3-8b", "Q4_K_M", context_k=16, slots=2, avail_vram_gb=18.0, chip="Apple M4 Pro")
+        self.assertEqual(r_fit["verdict"], "fits")
+        self.assertGreater(r_fit["est_tok_s"], 25.0)
+        # MoE model should decode much faster than dense model of same total params
+        r_moe = simulate_model_fit("qwen3-30b-a3b", "Q4_K_M", context_k=16, slots=1, avail_vram_gb=40.0, chip="Apple M4 Pro")
+        r_dense = simulate_model_fit("qwen3-32b", "Q4_K_M", context_k=16, slots=1, avail_vram_gb=40.0, chip="Apple M4 Pro")
+        self.assertGreater(r_moe["est_tok_s"], r_dense["est_tok_s"] * 4)
+
+    def test_claude_hook_approval_flag_and_history_sqlite(self):
+        from agent_office.hooks import parse_claude_hook_event
+        from agent_office.history import HistoryStore
+        ev = parse_claude_hook_event({
+            "hook_event_name": "Notification",
+            "notification_type": "permission_prompt",
+            "session_id": "abc12345",
+            "cwd": "/tmp/my-app",
+            "message": "Allow Bash tool?",
+        })
+        self.assertEqual(ev["state"], "waiting")
+        self.assertIn("my-app", ev["title"])
+
+        with tempfile.TemporaryDirectory() as td:
+            hs = HistoryStore(Path(td) / "hist.db")
+            snap = {
+                "at": time.time(),
+                "machine": {"cpu": 25.0, "gpu": 40.0, "pressure": 1},
+                "staff": [{"id": "ollama:qwen", "model_id": "qwen", "title": "Qwen", "kind": "model", "state": "idle", "gb": 8.0}],
+            }
+            hs.record_snapshot(snap, {"ram_pct": 55.0, "gpu_pct": 40.0})
+            summary = hs.get_summary(hours=24)
+            self.assertEqual(summary["samples"], 1)
+            self.assertEqual(summary["models"][0]["model_id"], "qwen")
+
+    def test_safe_unload_rejects_injection(self):
+        from office import safe_unload_local_model
+        ok1, _ = safe_unload_local_model("bash", "rm -rf /")
+        ok2, _ = safe_unload_local_model("ollama", "--version")
+        ok3, _ = safe_unload_local_model("ollama", "model; whoami")
+        self.assertFalse(ok1)
+        self.assertFalse(ok2)
+        self.assertFalse(ok3)
+
+    def test_gemma4_swa_and_hook_sibling_preservation(self):
+        from agent_office.physics import simulate_model_fit
+        from agent_office.hooks import _strip_marker_entries, HOOK_MARKER
+        # Gemma 4 31B hybrid SWA (16K x 2, FP16) should be ~4.1 GiB KV cache, NOT 15.5 GiB
+        g4 = simulate_model_fit("gemma4-31b", "Q4_K_M", context_k=16, slots=2, kv_quant="FP16", avail_vram_gb=64.0, chip="Apple M4 Max")
+        self.assertLess(g4["kv_cache_gb"], 4.6)
+        self.assertGreater(g4["kv_cache_gb"], 3.5)
+        # Stripping our hook must preserve sibling user hooks in the same group
+        mixed = [{"hooks": [{"type": "command", "command": "my_guard.sh"}, {"type": "command", "command": f"py -I # {HOOK_MARKER}"}]}]
+        kept = _strip_marker_entries(mixed)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(len(kept[0]["hooks"]), 1)
+        self.assertEqual(kept[0]["hooks"][0]["command"], "my_guard.sh")
+
 
 if __name__ == "__main__":
     unittest.main()

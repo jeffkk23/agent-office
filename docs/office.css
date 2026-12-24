@@ -377,6 +377,29 @@ article .dialog-hero small{color:var(--muted);font-size:12.5px;font-weight:600}
 .onboard-box p{font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px}
 .onboard-acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 
+/* v0.2 Craft Details: Approval Red Flag, Sparkline, Physics Lab & Command Palette */
+.desk-unit.is-wait .desk-halo{fill:#fef2f2;stroke:#dc2626;stroke-width:2.6}
+.desk-unit.is-wait .desk-pulse{animation:deskPulse 1.1s ease-in-out infinite}
+.scene .waitFlag{transform-box:fill-box;transform-origin:50% 100%;animation:flagWave 1.1s ease-in-out infinite}
+@keyframes flagWave{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
+.cmd-k-btn{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;letter-spacing:.3px;padding:0 9px}
+.spark-wrap{margin-top:8px;padding:7px 9px;border-radius:10px;background:#f8fafb;border:1px solid #e2e8f0}
+.spark-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.spark-svg{width:100%;height:34px;display:block}
+.lab-result{margin-top:12px;padding:12px 14px;border-radius:12px;border:1.5px solid #a7e3ca;background:#f3fbf7}
+.lab-result.tight{border-color:#fbbf24;background:#fffbeb}
+.lab-result.oom{border-color:#f87171;background:#fef2f2}
+.lab-kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.lab-kpi{background:#ffffff;border:1px solid #dce5e1;border-radius:9px;padding:7px 9px;text-align:center}
+.lab-kpi small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.lab-kpi b{font-size:17px;font-weight:800;color:var(--ink)}
+.cmdk-input{width:100%;padding:10px 12px;border:1.5px solid var(--line-strong);border-radius:11px;font-size:14px;font-weight:600;background:#f8fafb;margin-bottom:10px}
+.cmdk-list{display:flex;flex-direction:column;gap:4px;max-height:310px;overflow:auto}
+.cmdk-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border-radius:10px;text-align:left;font-size:13px;font-weight:700;color:var(--ink)}
+.cmdk-item:hover{background:#eef4f2;color:#0b5e41}
+.cmdk-item small{font-size:11.5px;font-weight:600;color:var(--muted)}
+.waiting{--status:#dc2626}
+
 @media(max-width:1080px){
   .overview{grid-template-columns:repeat(2,minmax(0,1fr))}
   .layout{grid-template-columns:1fr}

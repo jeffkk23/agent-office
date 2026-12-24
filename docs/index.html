@@ -27,8 +27,10 @@
         <span id="online">Connecting</span>
         <span id="time"></span>
       </div>
+      <button class="pill-btn" id="labBtn" type="button" title="Simulate exact VRAM, KV Cache & tok/s">🧮 <span data-i18n="labBtn">VRAM Lab</span></button>
       <button class="pill-btn" id="shareBtn" type="button" title="Export a clean privacy-safe share card">📷 <span data-i18n="shareBtn">Share Card</span></button>
-      <button class="pill-btn" id="connectBtn" type="button" title="Connect custom scripts or webhook agents">＋ <span data-i18n="connectBtn">Add Agent</span></button>
+      <button class="pill-btn" id="connectBtn" type="button" title="Connect custom scripts or Claude Code hooks">＋ <span data-i18n="connectBtn">Add Agent</span></button>
+      <button class="pill-btn cmd-k-btn" id="cmdKBtn" type="button" title="Quick Command Palette (Ctrl+K / ⌘K)">⌘K</button>
       <button class="pill-btn lang-btn" id="langBtn" type="button" title="Switch Chinese / English">中文</button>
       <button class="icon" id="refresh" aria-label="Refresh" title="Refresh now">
         <svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-.7 6M20 4v6h-6"/></svg>
@@ -101,6 +103,7 @@
         <div class="bar">
           <nav id="filters" aria-label="Filters"></nav>
           <div class="push"></div>
+          <button id="soundToggle" class="ctrl-btn" type="button" aria-pressed="false" title="Toggle subtle mechanical keyboard & approval sounds">🔇 <span data-i18n="soundOff">Sound</span></button>
           <button id="privacyToggle" class="ctrl-btn" type="button" aria-pressed="false" title="Anonymize private project names for screenshots">🔒 <span data-i18n="privacyBtn">Safe Names</span></button>
           <button id="seating" class="ctrl-btn" type="button" aria-pressed="false">Lounge on Idle</button>
           <button id="motion" class="ctrl-btn" type="button" aria-pressed="false">Ⅱ Pause</button>
@@ -201,6 +204,7 @@
           <button class="link" id="memGuardLink" data-open="memoryGuard" data-i18n="memPlanLink">RAM Plan ›</button>
         </div>
         <div id="meters">Sampling…</div>
+        <div id="sparkWrap" class="spark-wrap"></div>
         <div class="sep-sm"></div>
         <div id="trafficBody"></div>
       </section>
@@ -221,8 +225,9 @@
   <article></article>
 </dialog>
 
-<script src="./demo.js?v=1"></script>
-<script src="./art.js?v=1"></script>
-<script src="./ui.js?v=1"></script>
+<script src="./sound.js?v=2"></script>
+<script src="./demo.js?v=2"></script>
+<script src="./art.js?v=2"></script>
+<script src="./ui.js?v=2"></script>
 </body>
 </html>

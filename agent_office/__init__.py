@@ -1,2 +1,2 @@
-"""Agent Office — Visual Command Center & AI COO for Local LLMs and AI Agents."""
-__version__ = "0.1.0"
+"""Agent Office — Visual Command Center, Memory Physics Engine & AI COO for Local AI."""
+__version__ = "0.2.0"
