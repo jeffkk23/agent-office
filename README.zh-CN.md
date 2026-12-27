@@ -11,7 +11,8 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-[![在线体验 Demo](https://img.shields.io/badge/免安装在线试玩-直接点开看效果-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/?lang=zh)
+[![在线体验 Demo](https://img.shields.io/badge/免安装在线试玩-v2.0_直接看效果-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/?lang=zh)
+[![版本](https://img.shields.io/badge/版本-v2.0.0-ea580c?style=flat-square)](#你能直接用到什么)
 [![零依赖](https://img.shields.io/badge/零依赖-仅需_Python_3.9+_标准库-0f2928?style=flat-square)](#快速上手)
 [![License: MIT](https://img.shields.io/badge/开源协议-MIT-334155?style=flat-square)](LICENSE)
 
@@ -86,6 +87,7 @@ python3 office.py --port 8080
 ## 你能直接用到什么
 
 - **忙闲分明的开放式办公室**：待命的模型和 Agent 在上方茶水间、沙发区（高负载时趴垫小橘猫会睁眼看大家加班）和静读区歇着；任务一来走回工位，亮**橙灯**（干活中）、**蓝灯**（排队/加载）或**红灯**（等你审批）。
+- **v2.0 全新升级 · GPU 满载战时支援模式（GPU ≥ 75% 自动激活）**：哪怕只有 1–2 个重型任务把 GPU 打满到 95%–100%，办公室也不会看起来空荡荡——空闲地板自动变为**「GPU 降温补给站」**（旋转小风扇＋冰美式＋热力条）和**「4 人算力支援席」**（喂数据 / 并发推理 / 结果落盘 / 给 GPU 降温），走廊里还有 2 位戴橙色帽子的后勤小人来回端咖啡、搬数据，配多股带流动光球的橙色高压光缆。**绝不伪造待命员工加班**，GPU 一降载瞬间撤场还原清爽空位。
 - **再也不会漏掉 Claude Code 审批弹窗（`--install-hooks`）**：实时显示正在执行的操作（如 `Edit auth.ts`、`Bash pytest`），卡在权限弹窗时闪烁红牌＋标签页提醒＋可选提示音。同时读取只读会话活跃度，等云端流式回复 CPU 低于 1% 时也不会误判成摸鱼。
 - **真实内存守护 ＋ 动态空工位**：从 16GB 笔记本到 512GB 工作站自动核算可用内存/显存，估算还能再塞几个模型或 Agent，揪出长时间吃灰的大胃王模型并支持确认后一键卸载。
 - **显存与速度估算沙盘**：内置 10 个主流开源模型预设（`Qwen3`、`DeepSeek-R1`、`Gemma 4`、`Llama 3.1 / 3.3`），下载前先按量化精度与上下文长度估算显存占用和吐字速度。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Agent Office v0.2 — Visual Command Center, Memory Physics Engine & AI COO for Local AI.
+"""Agent Office v2.0 — Visual Command Center, GPU Saturation War Mode, Memory Physics Engine & AI COO for Local AI.
 
 Usage:
     python office.py                    # Monitor THIS machine (macOS / Windows / Linux)

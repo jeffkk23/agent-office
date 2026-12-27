@@ -185,6 +185,7 @@ window.AGENT_OFFICE_DEMO = (() => {
   let stateMap = new Map();
   let detailMap = new Map();
   let tickCount = 0;
+  let burstGpuOverride = null;
 
   function setPreset(key) {
     if (PRESETS[key]) {
@@ -192,6 +193,7 @@ window.AGENT_OFFICE_DEMO = (() => {
       stateMap.clear();
       detailMap.clear();
       tickCount = 0;
+      burstGpuOverride = null;
     }
   }
 
@@ -200,6 +202,7 @@ window.AGENT_OFFICE_DEMO = (() => {
     base.staff.forEach((o, i) => {
       if (i % 2 === 0 || o.kind === 'model') stateMap.set(o.id, 'busy');
     });
+    burstGpuOverride = 96;
   }
 
   function triggerApproval(lang) {
@@ -263,7 +266,8 @@ window.AGENT_OFFICE_DEMO = (() => {
     const jitter = Math.sin(tickCount * 0.9) * 2.4;
     raw.machine.cpu = Math.max(2, Math.min(96, Math.round((raw.machine.cpu + jitter) * 10) / 10));
     if (raw.machine.gpu != null) {
-      raw.machine.gpu = Math.max(0, Math.min(99, Math.round(raw.machine.gpu + jitter * 1.4)));
+      const baseGpu = burstGpuOverride != null ? burstGpuOverride : raw.machine.gpu;
+      raw.machine.gpu = Math.max(0, Math.min(99, Math.round(baseGpu + jitter * 1.4)));
     }
     raw.jobs.forEach(j => {
       if (!j.finished) j.done = Math.min(j.total, j.done + tickCount * 3);

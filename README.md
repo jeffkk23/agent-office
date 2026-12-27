@@ -11,7 +11,8 @@ Python 3.9+ stdlib only. No Docker. No npm.
 
 [English](README.md) · [简体中文](README.zh-CN.md)
 
-[![Live Demo](https://img.shields.io/badge/Try_Live_Demo-No_Install-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/)
+[![Live Demo](https://img.shields.io/badge/Try_Live_Demo-v2.0_No_Install-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/)
+[![Version](https://img.shields.io/badge/Release-v2.0.0-ea580c?style=flat-square)](#what-you-get)
 [![Python 3.9+ Stdlib](https://img.shields.io/badge/Zero_Dependencies-Python_3.9+_Stdlib-0f2928?style=flat-square)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=flat-square)](LICENSE)
 
@@ -86,6 +87,7 @@ python3 office.py --port 8080
 ## What you get
 
 - **Live busy vs. idle floorplan.** Idle models and agents relax in the top lounge (cafe, sofa with a studio cat that wakes up under load, and study). Active ones walk to their desks and light up **orange** (working), **blue** (loading/queued), or **red** (waiting for approval).
+- **New in v2.0 — GPU Full-Load War Mode (GPU ≥ 75%).** When a single heavy LLM or batch job pins your GPU at 90–100%, the office no longer looks half-empty: unused floor tiles dynamically transform into a **GPU Cooling Bay** (spinning desk fan + iced coffee + heat bar) and a **4-helper Support Squad** (`Feed Data`, `Parallel`, `Write Out`, `Cool GPU`) while 2 animated orange-cap runners shuttle iced coffee and data packets across the corridor with glowing power beams — without ever faking idle bot metrics. Drops back to a clean floorplan the moment GPU load subsides.
 - **Approval alerts for Claude Code (`--install-hooks`).** Shows live tool actions (`Edit auth.ts`, `Bash pytest`) and flashes a red **APPROVE** badge with a browser tab alert and optional chime when Claude blocks on permission. Also checks read-only Claude Code / Codex session activity so agents waiting on streaming API responses stay visibly active even at <1% CPU.
 - **Memory Guard & dynamic Open Desks.** Tracks usable RAM/VRAM from 16GB laptops to 512GB workstations, estimates how many extra local models or agents fit, flags long-idle memory hogs, and lets you safely unload them after confirmation.
 - **VRAM & tok/s Estimator.** Estimate VRAM usage, KV-cache footprint, and decode speed for 10 popular open-weight presets (`Qwen3`, `DeepSeek-R1`, `Gemma 4`, `Llama 3.1 / 3.3`) across quantizations and context sizes before downloading.

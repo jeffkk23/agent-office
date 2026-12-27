@@ -207,10 +207,14 @@ function calcCapacity(d){
   const now=d.at||Date.now()/1000
   const idleHogs=models.filter(o=>o.state==='idle'&&(o.gb||0)>=Math.max(3.5,gpuSafe*0.18)&&o.last&&(now-o.last)>600)
   const tight=gpuPct>=80||ramPct>=82||(m.pressure||1)>=2
+  const gpuUtil=m.gpu??0
+  const gpuComputeHot=gpuUtil>=75
+  const gpuComputeFull=gpuUtil>=90
 
   return {
     gpuUsed:Math.round(gpuUsed*10)/10,gpuSafe,gpuLimit,
     gpuAvail:Math.round(gpuAvail*10)/10,gpuPct,
+    gpuUtil,gpuComputeHot,gpuComputeFull,
     modelWeights:Math.round(modelWeights*10)/10,
     tier,smallCap,largeCap,totalSlots,freeSlots,
     ramUsed:Math.round(ramUsed*10)/10,ramAvail:Math.round(ramAvail*10)/10,ramPct,
@@ -418,10 +422,12 @@ function updateOverview(cap){
     ?('真实可用内存 '+Math.round(cap.ramAvail)+' GiB · '+m.cores+' 核余 '+Math.round(100-(m.cpu||0))+'%')
     :('Real RAM free '+Math.round(cap.ramAvail)+' GiB · '+m.cores+' cores ('+Math.round(100-(m.cpu||0))+'% free)')
 
-  $('#kpi-route').textContent=demoMode?(zh()?'在线演示':'Live Demo'):String(data.route||'local').startsWith('ssh:')?(privacyMode?'Remote SSH':data.route):(zh()?'本机直采':'Local')
+  const kHw=$('#kpi-hw')
+  if(kHw)kHw.className='kpi kpi-pulse'+(cap.gpuComputeHot?' is-hot':'')
+  $('#kpi-route').textContent=cap.gpuComputeHot?(zh()?'🔥 GPU 满载':'🔥 GPU Full'):demoMode?(zh()?'在线演示':'Live Demo'):String(data.route||'local').startsWith('ssh:')?(privacyMode?'Remote SSH':data.route):(zh()?'本机直采':'Local')
   $('#kpi-hw-row').innerHTML=
     '<div><span>CPU</span><strong>'+(m.cpu==null?'—':m.cpu+'%')+'</strong></div>'+
-    '<div><span>GPU</span><strong>'+(m.gpu==null?'—':m.gpu+'%')+'</strong></div>'+
+    '<div><span>GPU</span><strong'+(cap.gpuComputeHot?' class="hot"':'')+'>'+(m.gpu==null?'—':m.gpu+'%')+'</strong></div>'+
     '<div><span>'+T('ramShort')+'</span><strong>'+cap.ramPct+'%</strong></div>'
   $('#kpi-hw-sub').textContent=zh()
     ?('真实已用 '+cap.ramUsed+' / '+m.ram+' GiB'+(m.unified?'（统一内存）':''))
