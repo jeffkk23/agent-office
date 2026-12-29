@@ -9,9 +9,10 @@
 谁在干活、谁卡着等你点审批、谁在偷偷吃内存，扫一眼就全清楚。<br />
 纯 Python 3.9+ 标准库。无需 Docker，无需 npm。
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · 姊妹项目：[Agent Ledger](https://github.com/jeffkk23/agent-ledger) · [Seat Zero](https://github.com/jeffkk23/seat-zero)
 
 [![在线体验 Demo](https://img.shields.io/badge/免安装在线试玩-v2.0_直接看效果-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/?lang=zh)
+[![CI](https://github.com/jeffkk23/agent-office/actions/workflows/ci.yml/badge.svg)](https://github.com/jeffkk23/agent-office/actions/workflows/ci.yml)
 [![版本](https://img.shields.io/badge/版本-v2.0.0-ea580c?style=flat-square)](#你能直接用到什么)
 [![零依赖](https://img.shields.io/badge/零依赖-仅需_Python_3.9+_标准库-0f2928?style=flat-square)](#快速上手)
 [![License: MIT](https://img.shields.io/badge/开源协议-MIT-334155?style=flat-square)](LICENSE)

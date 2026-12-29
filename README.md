@@ -9,9 +9,10 @@
 See who's working, who's waiting for approval, and what's eating your RAM.<br />
 Python 3.9+ stdlib only. No Docker. No npm.
 
-[English](README.md) · [简体中文](README.zh-CN.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · Sibling projects: [Agent Ledger](https://github.com/jeffkk23/agent-ledger) · [Seat Zero](https://github.com/jeffkk23/seat-zero)
 
 [![Live Demo](https://img.shields.io/badge/Try_Live_Demo-v2.0_No_Install-10b981?style=flat-square)](https://jeffkk23.github.io/agent-office/)
+[![CI](https://github.com/jeffkk23/agent-office/actions/workflows/ci.yml/badge.svg)](https://github.com/jeffkk23/agent-office/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/badge/Release-v2.0.0-ea580c?style=flat-square)](#what-you-get)
 [![Python 3.9+ Stdlib](https://img.shields.io/badge/Zero_Dependencies-Python_3.9+_Stdlib-0f2928?style=flat-square)](#quick-start)
 [![License: MIT](https://img.shields.io/badge/License-MIT-334155?style=flat-square)](LICENSE)
